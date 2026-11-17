@@ -1,0 +1,55 @@
+{
+  "port": 8721,
+  "staff": [
+    "前台"
+  ],
+  "keytop": {
+    "baseUrl": "https://kos.keytop.cn",
+    "couponId": 0,
+    "stcLotId": "",
+    "couponName": "停车抵扣券",
+    "amount": 1,
+    "timeoutSec": 20,
+    "inventoryWarnBelow": 10
+  },
+  "feishu": {
+    "enabled": false,
+    "appId": "",
+    "appSecret": "",
+    "appToken": "",
+    "tableId": "",
+    "fieldMap": {
+      "roomNo": "房间号",
+      "plate": "车牌号",
+      "date": "登记日期",
+      "staff": "登记人",
+      "coupon": "抵扣券",
+      "money": "抵扣金额",
+      "duration": "抵扣时长",
+      "status": "状态",
+      "remark": "备注"
+    }
+  },
+  "ui": {
+    "title": "科拓酒店停车台账助手"
+  },
+  "labels": {
+    "success": "成功",
+    "fail": "失败",
+    "remarkPrefix": "房间号",
+    "hourUnit": "小时"
+  },
+  "csvHeader": [
+    "登记时间",
+    "房间号",
+    "车牌号",
+    "登记人",
+    "抵扣券",
+    "抵扣金额",
+    "抵扣时长",
+    "状态",
+    "备注",
+    "飞书状态",
+    "记录ID"
+  ]
+}

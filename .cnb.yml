@@ -1,0 +1,66 @@
+# CNB: https://docs.cnb.cool/zh/build/intro.html
+# Node is used only to compile/test the frontend. Released applications run Go only.
+$:
+  push: &verify
+    - &pipeline
+      name: verify
+      runner:
+        cpus: 4
+      docker:
+        image: golang:1.27-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea
+        volumes:
+          - /go/pkg/mod:copy-on-write
+          - /root/.cache/go-build:copy-on-write
+      env:
+        GOTOOLCHAIN: local
+      stages:
+        - &frontend
+          name: frontend-test-and-build
+          image: node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
+          script: |
+            set -eu
+            npm --prefix web-src ci
+            npm run test:web
+            npm run build
+            node scripts/frontend-notices.mjs
+        - &checks
+          name: go-tests-and-vet
+          script: |
+            set -eu
+            go mod verify
+            go test -race -timeout 120s ./...
+            go vet ./...
+        - name: linux-build-smoke-check
+          script: |
+            set -eu
+            go run ./cmd/build -skip-tests -targets linux/amd64 -version dev
+            dist/parking-ledger-linux-amd64/parking-ledger --version
+            (cd dist && sha256sum -c SHA256SUMS)
+  pull_request: *verify
+  web_trigger: *verify
+
+v*:
+  tag_push:
+    - <<: *pipeline
+      name: release
+      stages:
+        - *frontend
+        - *checks
+        - name: cross-platform-release-build
+          script: |
+            set -eu
+            go run ./cmd/build -skip-tests -version "${CNB_BRANCH#v}"
+            (cd dist && sha256sum -c SHA256SUMS)
+        - name: publish-release
+          type: git:release
+          options:
+            overlying: true
+            title: 科拓酒店停车台账助手 ${CNB_BRANCH}
+            descriptionFromFile: RELEASE_NOTES.md
+            latest: true
+        - name: upload-release-archives
+          image: cnbcool/attachments:latest@sha256:c959fe4db313ee35d801bfbb3d042b394c7dc80ed4b94e3cfca4685619f549e1
+          settings:
+            attachments:
+              - dist/*.zip
+              - dist/SHA256SUMS

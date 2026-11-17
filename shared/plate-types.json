@@ -1,0 +1,98 @@
+{
+  "provinces": "京津冀晋蒙辽吉黑沪苏浙皖闽赣鲁豫鄂湘粤桂琼渝川贵云藏陕甘青宁新",
+  "types": [
+    {
+      "id": "embassy",
+      "label": "使馆号牌",
+      "theme": "black",
+      "pattern": "^(?:[0-9]{6}使|使[0-9]{6})$",
+      "example": "123456使",
+      "inputFormats": [
+        "NNNNNN使",
+        "使NNNNNN"
+      ]
+    },
+    {
+      "id": "consulate",
+      "label": "领馆号牌",
+      "theme": "black",
+      "pattern": "^{P}(?:[0-9]{5}|[A-Z][A-Z0-9]{4})领$",
+      "example": "沪12345领",
+      "inputFormats": [
+        "PNNNNN领",
+        "PLAAAA领"
+      ]
+    },
+    {
+      "id": "learner",
+      "label": "教练车",
+      "theme": "yellow",
+      "pattern": "^{P}[A-Z][A-Z0-9]{4}学$",
+      "example": "浙A1234学",
+      "inputFormats": [
+        "PLAAAA学"
+      ]
+    },
+    {
+      "id": "police",
+      "label": "警用车",
+      "theme": "white",
+      "pattern": "^{P}[A-Z][A-Z0-9]{4}警$",
+      "example": "浙A1234警",
+      "inputFormats": [
+        "PLAAAA警"
+      ]
+    },
+    {
+      "id": "cross-border",
+      "label": "港澳入出境",
+      "theme": "black",
+      "pattern": "^粤Z[A-Z0-9]{4}[港澳]$",
+      "example": "粤Z1234港",
+      "inputFormats": [
+        "粤ZAAAA港",
+        "粤ZAAAA澳"
+      ]
+    },
+    {
+      "id": "trailer",
+      "label": "挂车",
+      "theme": "yellow",
+      "pattern": "^{P}[A-Z][A-Z0-9]{4}挂$",
+      "example": "浙A1234挂",
+      "inputFormats": [
+        "PLAAAA挂"
+      ]
+    },
+    {
+      "id": "energy-large",
+      "label": "大型新能源",
+      "theme": "yellow-green",
+      "pattern": "^{P}[A-Z][0-9]{5}[A-HJK]$",
+      "example": "浙A12345D",
+      "inputFormats": [
+        "PLNNNNNE"
+      ]
+    },
+    {
+      "id": "energy-small",
+      "label": "小型新能源",
+      "theme": "green",
+      "pattern": "^{P}[A-Z][A-Z0-9]{6}$",
+      "example": "浙AD12345",
+      "inputFormats": [
+        "PLAAAAAA"
+      ]
+    },
+    {
+      "id": "ordinary",
+      "label": "普通号牌",
+      "theme": "blue",
+      "pattern": "^{P}[A-Z][A-Z0-9]{5}$",
+      "example": "浙A12345",
+      "inputFormats": [
+        "PLAAAAA"
+      ]
+    }
+  ]
+}

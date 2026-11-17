@@ -1,0 +1,26 @@
+# Local credentials, venue config and operating data
+/config.json
+/settings.json
+/credentials*
+/.parking-ledger.lock
+/data/
+/artifacts/
+*.sqlite*
+*.db
+*.log
+.env
+.env.*
+# Generated assets / dependencies / releases
+/dist/
+/web/
+/node_modules/
+/web-src/node_modules/
+/parking-ledger
+/parking-ledger.exe
+# Local investigation notes and historical implementation logs
+/Windows部署与后端选型调研.md
+/Go跨平台部署说明.md
+/实施说明.md
+/改进方案.md
+
+/favicon.ico

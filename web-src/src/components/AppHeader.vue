@@ -1,0 +1,92 @@
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { SettingsOutline, PersonOutline, NotificationsOutline, ListOutline } from '@vicons/ionicons5'
+
+const props = defineProps({
+  title: { type: String, default: '科拓酒店停车台账助手' },
+  staff: { type: Array, default: () => [] },
+  staffName: { type: String, default: null },
+  pending: { type: Number, default: 0 },
+  unresolved: { type: Number, default: 0 },
+  syncing: { type: Boolean, default: false },
+  ready: {type:Boolean,default:true},
+  mobile: Boolean,
+  ledgerOpen: Boolean
+})
+const emit = defineEmits(['open-settings', 'update:staffName', 'open-tasks', 'refresh-status', 'open-ledger'])
+const notificationsOpen = ref(false)
+const notificationCount = computed(() => props.pending + props.unresolved)
+watch(notificationsOpen, (open) => { if (open) emit('refresh-status') })
+function openTasks() {
+  notificationsOpen.value = false
+  emit('open-tasks')
+}
+
+const staffOptions = computed(() => props.staff.map((n) => ({ label: n, value: n })))
+
+function onStaffChange(v) {
+  emit('update:staffName', v)
+  if (v) localStorage.setItem('lastStaff', v)
+}
+</script>
+
+<template>
+  <header>
+    <h1>{{ title }}</h1>
+    <div class="head-right">
+      <n-icon class="staff-icon"><PersonOutline /></n-icon>
+      <n-select
+        class="staff-select"
+        size="small"
+        :disabled="!ready"
+        :value="staffName"
+        :options="staffOptions"
+        placeholder="请选择登记人"
+        @update:value="onStaffChange"
+      />
+      <n-button v-if="mobile" :disabled="!ready" size="small" type="primary" secondary circle aria-label="打开停车台账" :aria-expanded="ledgerOpen" @click="emit('open-ledger')">
+        <template #icon><n-icon><ListOutline /></n-icon></template>
+      </n-button>
+      <n-popover :disabled="!ready" v-model:show="notificationsOpen" trigger="click" placement="bottom-end" :show-arrow="false" style="width: min(330px, calc(100vw - 32px)); max-height: 65dvh; overflow-y: auto">
+        <template #trigger>
+          <n-badge :value="notificationCount" :max="99" :show-zero="false" :type="unresolved ? 'error' : 'warning'">
+            <n-button :disabled="!ready" size="small" quaternary circle :aria-label="`通知，待补写 ${pending} 条，待核实 ${unresolved} 条`" :aria-expanded="notificationsOpen" aria-haspopup="dialog">
+              <template #icon><n-icon><NotificationsOutline /></n-icon></template>
+            </n-button>
+          </n-badge>
+        </template>
+        <div class="notification-menu" role="dialog" aria-label="待处理通知">
+          <n-flex justify="space-between" align="center">
+            <n-text strong>通知</n-text>
+            <n-text depth="3" style="font-size:12px">{{ notificationCount ? `${notificationCount} 项待处理` : '全部处理完成' }}</n-text>
+          </n-flex>
+          <n-empty v-if="!notificationCount" description="暂无待处理通知" size="small" style="padding:20px 0 8px" />
+          <n-list v-else>
+            <n-list-item v-if="pending">
+              <n-thing title="待补写台账" :description="syncing ? '正在后台补写，可继续录入车辆。' : '后台会自动补写，不影响车辆抵扣。'">
+                <template #header-extra><n-tag size="small" type="warning" :bordered="false">{{ pending }} 条</n-tag></template>
+                <template #action><n-button size="small" @click="openTasks">查看补写</n-button></template>
+              </n-thing>
+            </n-list-item>
+            <n-list-item v-if="unresolved">
+              <n-thing title="待核实抵扣" description="请核对停车平台结果，确认前避免再次抵扣。">
+                <template #header-extra><n-tag size="small" type="error" :bordered="false">{{ unresolved }} 条</n-tag></template>
+                <template #action><n-button size="small" type="warning" secondary @click="openTasks">查看待核实</n-button></template>
+              </n-thing>
+            </n-list-item>
+          </n-list>
+        </div>
+      </n-popover>
+      <n-tooltip trigger="hover">
+        <template #trigger>
+          <n-button size="small" quaternary circle aria-label="打开设置" @click="emit('open-settings')">
+            <template #icon>
+              <n-icon><SettingsOutline /></n-icon>
+            </template>
+          </n-button>
+        </template>
+        设置
+      </n-tooltip>
+    </div>
+  </header>
+</template>

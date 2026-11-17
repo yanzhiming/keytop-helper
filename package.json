@@ -1,0 +1,17 @@
+{
+  "name": "parking-ledger",
+  "version": "1.0.0",
+  "private": true,
+  "description": "科拓酒店停车台账助手（Go + 内置 SQLite + Vue / Naive UI）",
+  "scripts": {
+    "start": "go run . --data-dir .",
+    "test": "go test ./...",
+    "build": "npm --prefix web-src run build",
+    "test:web": "npm --prefix web-src test",
+    "serve": "go run . --data-dir . --no-browser",
+    "build:go": "go run ./cmd/build"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
