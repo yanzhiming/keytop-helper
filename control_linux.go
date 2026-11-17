@@ -134,6 +134,9 @@ func runControl(c Control) error {
 	g.BoxPackStart(buttons, exit, 1, 1, 0)
 	auto := g.CheckNew("开机自启")
 	g.WidgetTooltip(auto, "当前用户登录后自动启动")
+	author := g.LabelNew(authorInfo)
+	g.WidgetHAlign(author, 1)
+	g.BoxPackEnd(content, author, 0, 0, 0)
 	g.BoxPackEnd(content, auto, 0, 0, 0)
 	g.BoxPackEnd(content, buttons, 0, 0, 0)
 	var tray uintptr

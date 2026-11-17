@@ -27,10 +27,6 @@ export function api(path, opts) {
   })
 }
 
-export function getJson(path, opts) {
-  return api(path, opts)
-}
-
 export function postJson(path, body, opts = {}) {
   return api(path, {
     ...opts,

@@ -15,6 +15,8 @@ import (
 
 var version = "dev"
 
+const authorInfo = "作者：Siem <yan@zhiming.xyz>"
+
 func init() { runtime.LockOSThread() }
 
 func main() {

@@ -23,7 +23,7 @@ func runControl(c Control) error {
 	if e := windows.GetModuleHandleEx(0, nil, &instance); e != nil {
 		return e
 	}
-	var hwnd, statusLabel, addressLabel, detailLabel, port, restart, exit, auto uintptr
+	var hwnd, statusLabel, addressLabel, detailLabel, port, restart, auto uintptr
 	icon := call("LoadIconW", 0, 32512)
 	trayOK, hidden := false, false
 	data := notifyIcon{ID: 1, Flags: 1 | 2 | 4, Callback: 0x8001, Icon: icon, Version: 4}
@@ -208,7 +208,7 @@ func runControl(c Control) error {
 		return fmt.Errorf("RegisterClassExW failed")
 	}
 	defer call("UnregisterClassW", uintptr(unsafe.Pointer(name)), uintptr(instance))
-	width, height := scale(420), scale(315)
+	width, height := scale(420), scale(345)
 	x := (call("GetSystemMetrics", 0) - width) / 2
 	y := (call("GetSystemMetrics", 1) - height) / 2
 	hwnd = call("CreateWindowExW", 0x40000, uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(utf16("科拓酒店停车台账助手"))), 0x80000000|0x800000|0x80000|0x20000, x, y, width, height, 0, 0, uintptr(instance), 0)
@@ -232,9 +232,9 @@ func runControl(c Control) error {
 	create("STATIC", "修改后点重启服务生效", 0, 170, 135, 220, 24, 0)
 	detailLabel = create("STATIC", "", 0, 24, 167, 366, 36, 0)
 	restart = create("BUTTON", "重启服务", 11, 24, 212, 176, 34, 0x10000)
-	exit = create("BUTTON", "退出", 12, 212, 212, 176, 34, 0x10000)
-	_ = exit
+	create("BUTTON", "退出", 12, 212, 212, 176, 34, 0x10000)
 	auto = create("BUTTON", "开机自启", 13, 24, 260, 170, 26, 0x10000|3)
+	create("STATIC", authorInfo, 0, 24, 298, 366, 22, 0)
 	refresh()
 	trayOK = addTray()
 	call("SetTimer", hwnd, 1, 250, 0)

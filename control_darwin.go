@@ -54,7 +54,7 @@ func runControl(c Control) error {
 		return e
 	}
 	window := objc.ID(windowClass).Send(sel("alloc"))
-	window = window.Send(sel("initWithContentRect:styleMask:backing:defer:"), rect(0, 0, 420, 295), uint64(1|4), uint64(2), false)
+	window = window.Send(sel("initWithContentRect:styleMask:backing:defer:"), rect(0, 0, 420, 325), uint64(1|4), uint64(2), false)
 	if window == 0 {
 		return fmt.Errorf("NSWindow initialization failed")
 	}
@@ -75,13 +75,14 @@ func runControl(c Control) error {
 		content.Send(sel("addSubview:"), v)
 		return v
 	}
-	status := field("", 24, 238, 372, 24, false)
-	address := field("", 24, 209, 372, 24, false)
+	status := field("", 24, 268, 372, 24, false)
+	address := field("", 24, 239, 372, 24, false)
 	address.Send(sel("setSelectable:"), true)
-	field("端口", 24, 167, 48, 24, false)
-	port := field(strconv.Itoa(c.Service.snapshot().Port), 76, 164, 85, 27, true)
-	field("修改后点重启服务生效", 174, 167, 225, 24, false)
-	detail := field("", 24, 92, 372, 55, false)
+	field("端口", 24, 197, 48, 24, false)
+	port := field(strconv.Itoa(c.Service.snapshot().Port), 76, 194, 85, 27, true)
+	field("修改后点重启服务生效", 174, 197, 225, 24, false)
+	detail := field("", 24, 122, 372, 55, false)
+	field(authorInfo, 24, 14, 372, 24, false)
 	detail.Send(sel("setLineBreakMode:"), uint64(0))
 	detail.Send(sel("setUsesSingleLineMode:"), false)
 	var auto, restart, exit, statusItem objc.ID
@@ -150,9 +151,9 @@ func runControl(c Control) error {
 		content.Send(sel("addSubview:"), v)
 		return v
 	}
-	restart = button("重启服务", "restartService:", 22, 52, 180, 34, false)
-	exit = button("退出", "quitApplication:", 216, 52, 180, 34, false)
-	auto = button("开机自启", "toggleAutostart:", 24, 14, 200, 28, true)
+	restart = button("重启服务", "restartService:", 22, 82, 180, 34, false)
+	exit = button("退出", "quitApplication:", 216, 82, 180, 34, false)
+	auto = button("开机自启", "toggleAutostart:", 24, 44, 200, 28, true)
 	if !c.NoTray {
 		bar := objc.ID(objc.GetClass("NSStatusBar")).Send(sel("systemStatusBar"))
 		statusItem = bar.Send(sel("statusItemWithLength:"), float64(-1))

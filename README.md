@@ -2,6 +2,8 @@
 
 Go 本地后端、内置 SQLite、Vue 3 / Naive UI 网页。原生控制窗口负责端口、重启、退出和登录自启动，其他业务设置全部在网页中完成。
 
+作者：Siem <yan@zhiming.xyz>（与 Git 提交者信息一致）。
+
 ## 使用
 
 从仓库 Release 下载对应平台的 ZIP 并解压：Windows 运行 parking-ledger.exe，Linux 运行 ./parking-ledger，macOS 打开“科拓酒店停车台账助手.app”。默认访问 http://127.0.0.1:8721/。
