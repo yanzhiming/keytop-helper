@@ -168,6 +168,15 @@ func zipFiles(file, dir string, names []string) (err error) {
 	return nil
 }
 func licenses() ([]byte, error) {
+	// Tests/builds download only the packages they use. The full module graph
+	// below also contains test/tool dependencies, whose source (and license)
+	// may be absent from a fresh module cache.
+	download := exec.Command("go", "mod", "download", "all")
+	download.Stdout = os.Stdout
+	download.Stderr = os.Stderr
+	if e := download.Run(); e != nil {
+		return nil, fmt.Errorf("download modules for license collection: %w", e)
+	}
 	cmd := exec.Command("go", "list", "-m", "-json", "all")
 	data, e := cmd.Output()
 	if e != nil {
@@ -205,6 +214,9 @@ func licenses() ([]byte, error) {
 	}
 	out.Write(b)
 	for _, m := range mods {
+		if m.Dir == "" {
+			return nil, fmt.Errorf("module source unavailable for license collection: %s %s", m.Path, m.Version)
+		}
 		fmt.Fprintf(&out, "\n\n=== %s %s ===\n", m.Path, m.Version)
 		found := false
 		for _, name := range []string{"LICENSE", "LICENSE.txt", "LICENSE-MIT", "LICENSE-MIT.txt", "COPYING", "COPYRIGHT", "LICENSE-BSD", "LICENSE-APACHE", "LICENSE-3RD-PARTY.md"} {
