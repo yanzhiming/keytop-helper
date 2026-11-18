@@ -4,11 +4,11 @@
   "private": true,
   "description": "科拓酒店停车台账助手（Go + 内置 SQLite + Vue / Naive UI）",
   "scripts": {
-    "start": "go run . --data-dir .",
+    "start": "go run ./cmd/parking-ledger --data-dir .",
     "test": "go test ./...",
-    "build": "npm --prefix web-src run build",
-    "test:web": "npm --prefix web-src test",
-    "serve": "go run . --data-dir . --no-browser",
+    "build": "npm --prefix frontend run build",
+    "test:web": "npm --prefix frontend test",
+    "serve": "go run ./cmd/parking-ledger --data-dir . --no-browser",
     "build:go": "go run ./cmd/build"
   },
   "engines": {

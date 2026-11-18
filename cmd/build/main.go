@@ -26,14 +26,14 @@ func main() {
 	}
 }
 func run() error {
-	version := flag.String("version", "1.2.0", "release version")
+	version := flag.String("version", "dev", "release version")
 	targets := flag.String("targets", "windows/amd64,windows/arm64,linux/amd64,linux/arm64,darwin/amd64,darwin/arm64", "comma-separated GOOS/GOARCH")
 	skipTests := flag.Bool("skip-tests", false, "skip host tests (only after separate verification)")
 	flag.Parse()
 	if strings.ContainsAny(*version, " '\"\n\r/\\") {
 		return fmt.Errorf("invalid version")
 	}
-	if _, e := os.Stat("web/index.html"); e != nil {
+	if _, e := os.Stat("frontend/dist/index.html"); e != nil {
 		return fmt.Errorf("先构建前端: npm run build: %w", e)
 	}
 	allowed := map[string]bool{"windows/amd64": true, "windows/arm64": true, "linux/amd64": true, "linux/arm64": true, "darwin/amd64": true, "darwin/arm64": true}
@@ -69,7 +69,7 @@ func run() error {
 			return e
 		}
 		binary := "parking-ledger"
-		flags := "-s -w -X main.version=" + *version
+		flags := "-s -w -X cnb.cool/yanzhiming/keytop-helper/internal/app.version=" + *version
 		if t.os == "windows" {
 			binary += ".exe"
 			flags += " -H=windowsgui"
@@ -81,7 +81,7 @@ func run() error {
 		if e = os.MkdirAll(filepath.Dir(filepath.Join(dir, binary)), 0755); e != nil {
 			return e
 		}
-		cmd := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-ldflags", flags, "-o", filepath.Join(dir, binary), ".")
+		cmd := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-ldflags", flags, "-o", filepath.Join(dir, binary), "./cmd/parking-ledger")
 		cmd.Env = buildEnv(t)
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr

@@ -12,9 +12,10 @@
 .env.*
 # Generated assets / dependencies / releases
 /dist/
+/frontend/dist/
 /web/
 /node_modules/
-/web-src/node_modules/
+/frontend/node_modules/
 /parking-ledger
 /parking-ledger.exe
 /frontend-notices.txt

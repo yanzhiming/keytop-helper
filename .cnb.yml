@@ -19,7 +19,7 @@ $:
           image: node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
           script: |
             set -eu
-            npm --prefix web-src ci
+            npm --prefix frontend ci
             npm run test:web
             npm run build
             node scripts/frontend-notices.mjs
@@ -56,7 +56,7 @@ v*:
           options:
             overlying: true
             title: 科拓酒店停车台账助手 ${CNB_BRANCH}
-            descriptionFromFile: RELEASE_NOTES.md
+            descriptionFromFile: docs/RELEASE_NOTES.md
             latest: true
         - name: upload-release-archives
           image: cnbcool/attachments:latest@sha256:c959fe4db313ee35d801bfbb3d042b394c7dc80ed4b94e3cfca4685619f549e1

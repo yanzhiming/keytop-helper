@@ -24,7 +24,7 @@ Windows 最小化到托盘。Linux 使用系统 GTK 3，可用的 AppIndicator/X
 | Linux | ~/.config/ParkingLedger（遵循 XDG_CONFIG_HOME） |
 | macOS | ~/Library/Application Support/ParkingLedger |
 
-settings.json 保存网页设置和端口；config.json 为兼容的基础配置；data/ledger.sqlite 为主台账；data/backups 与 data/logs 分别保存备份和日志。更新程序保留这些目录。首次启动会生成默认配置，config.example.json 仅提供无凭证示例。
+settings.json 保存网页设置和端口；config.json 为兼容的基础配置；data/ledger.sqlite 为主台账；data/backups 与 data/logs 分别保存备份和日志。更新程序保留这些目录。首次启动会生成默认配置，configs/config.example.json 仅提供无凭证示例。
 
 ```sh
 ./parking-ledger --data-dir /path/to/config-root
@@ -39,21 +39,47 @@ settings.json 保存网页设置和端口；config.json 为兼容的基础配置
 
 程序仅监听 127.0.0.1，不按端口杀其他进程。退出和重启会等待已发出的抵扣落盘；中断的处理意图在下次启动转为待核实，不能自动重扣。旧 CSV/队列迁移仍受支持。复制数据库前停服或使用备份功能，不能遗漏运行中的 SQLite WAL。
 
+## 项目目录
+
+```text
+cmd/parking-ledger/    Go 程序入口
+cmd/build/             跨平台构建、许可证及发行包
+internal/app/          后端业务、SQLite、飞书和原生控制窗口，含 Go 测试
+frontend/              Vue / Naive UI 前端与 Go 静态资源嵌入
+  src/                 页面与组件
+  shared/              前后端共用的车牌规则
+  tests/               前端测试
+  dist/                构建产物（不提交）
+configs/               无凭证的配置示例
+scripts/               前端许可证生成脚本
+licenses/              构建所需的第三方许可证原文
+docs/                  分表说明、发行说明
+dist/                  跨平台发行包（不提交）
+```
+
+本地开发启动：`npm start` 或 `go run ./cmd/parking-ledger --data-dir .`。业务数据仍保存在原来的配置根目录，目录整理不迁移或覆盖台账。
+
+## 飞书容量保护
+
+收到飞书明确的记录数超限错误时，自动创建 `停车台账_<原表ID>_002` 等分表，复制配置中的九个业务字段并继续同步。历史表保留；台账汇总读取已登记的分表，修正写回记录原来所属表。分表目录、创建检查点及记录归属随 SQLite 持久化，重启不会从原表重新写起。
+
+应用需要飞书创建数据表和读写字段的权限。权限不足、数据表数量用尽、账号总容量限制或限流时，记录留在本地待补写队列，在顶部通知和补写工作台显示处理原因；不会再次扣券，也不会自动删除历史。新建空表仍无法写入时停止继续建表。详见 [分表与恢复说明](docs/FEISHU_SHARDING.md)。台账车牌支持点击复制。
+
 ## 开发与构建
 
 后端需要 Go >= 1.26；Node.js 仅用于前端开发/构建，不是部署依赖。仓库不包含 Node.js 后端。
 
 ```sh
-npm --prefix web-src ci
+npm --prefix frontend ci
 npm run test:web
 npm run build
 node scripts/frontend-notices.mjs
 go test -race ./...
 go vet ./...
-go run ./cmd/build -version 1.2.0
+go run ./cmd/build -version 1.2.1
 ```
 
-先构建前端再执行 Go 检查，Go embed 会嵌入生成的 web/。CGO_ENABLED=0 交叉编译，不需要 MinGW 或目标系统 SDK。输出六组 Windows / Linux / macOS、amd64 / arm64 程序、ZIP 与 dist/SHA256SUMS；指定单目标可用 -targets windows/amd64。
+先构建前端再执行 Go 检查，Go embed 会嵌入生成的 frontend/dist/。CGO_ENABLED=0 交叉编译，不需要 MinGW 或目标系统 SDK。输出六组 Windows / Linux / macOS、amd64 / arm64 程序、ZIP 与 dist/SHA256SUMS；指定单目标可用 -targets windows/amd64。
 
 Linux 图形版依赖系统 glibc/libdl 与 GTK 3，托盘桥接库可选；目前不提供 musl/Alpine 版本。Windows/macOS 构建仍需真机验收，发行包未做代码签名/公证。
 
@@ -66,8 +92,8 @@ Linux 图形版依赖系统 glibc/libdl 与 GTK 3，托盘桥接库可选；目�
 - 使用流水线临时仓库凭证，不在代码中存储发布 Token；附件仅按 dist/*.zip 与 dist/SHA256SUMS 白名单上传。
 
 ```sh
-git tag -a v1.2.0 -m "Release v1.2.0"
-git push origin v1.2.0
+git tag -a v1.2.1 -m "Release v1.2.1"
+git push origin v1.2.1
 ```
 
-标签发版前先确认对应提交的检查通过。发行说明见 RELEASE_NOTES.md。
+标签发版前先确认对应提交的检查通过。发行说明见 docs/RELEASE_NOTES.md。
