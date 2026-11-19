@@ -16,6 +16,7 @@ npm --prefix download-site run dev
 ```text
 dist/
   index.html
+  robots.txt
   assets/
   edgeone.json
   package.json
@@ -63,3 +64,9 @@ edgeone pages deploy ./download-site/dist -n keytop-helper -t "$EO_SECRET" -e pr
 - [CNB 流水线语法](https://docs.cnb.cool/zh/build/grammar.html)
 - [EdgeOne CLI](https://pages.edgeone.ai/document/edgeone-cli)
 - [Edge Functions 路由](https://pages.edgeone.ai/document/edge-functions)
+
+## 下载页交互与收录限制
+
+使用 Naive UI 默认配色、平台卡片、架构选择弹窗与二维码。顶部导航在滚动时固定，桌面四列、窄屏两列。点击平台图标或下载按钮后，查看架构说明并选择实际安装包；安卓在桌面提供下载页二维码，手机可直接下载 APK。
+
+页面设置 robots / googlebot `noindex, nofollow, noarchive, nosnippet`，`public/robots.txt` 禁止全站抓取，EdgeOne 全站与版本 API 返回同样的 `X-Robots-Tag`。这些声明用于要求搜索引擎停止收录，不属于访问控制；已经收录的页面可能仍需通过搜索引擎站长工具申请移除。

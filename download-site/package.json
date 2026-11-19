@@ -16,7 +16,6 @@
   "dependencies": {
     "@vicons/ionicons5": "^0.13.0",
     "naive-ui": "^2.42.0",
-    "qrcode": "^1.5.4",
     "vue": "^3.5.13"
   },
   "devDependencies": {

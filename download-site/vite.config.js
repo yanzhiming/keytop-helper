@@ -29,7 +29,7 @@ function releasesApi() {
 export default defineConfig({
   plugins: [vue(), releasesApi()],
   base: './',
-  publicDir: false,
+  publicDir: 'public',
   build: {
     emptyOutDir: true
   },

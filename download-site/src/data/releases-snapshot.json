@@ -1,86 +1,86 @@
 {
-  "version": "1.2.5",
+  "version": "1.2.6",
   "files": [
     {
       "os": "windows",
       "arch": "amd64",
       "kind": "portable",
       "name": "parking-ledger-windows-amd64.zip",
-      "sha256": "52865202bfc50534b3736178e3437fb1fed6f6fe5a9b1425bbcfd5ddfe40a74e",
-      "size": 6499556
+      "sha256": "7dbde19428049c698694944c6ccec95da61feb12538e8c3b4c8490df3e335ef9",
+      "size": 6552988
     },
     {
       "os": "windows",
       "arch": "amd64",
       "kind": "installer",
       "name": "parking-ledger-windows-amd64-setup.exe",
-      "sha256": "df5e009b76e14bc31e9cfd6ca2299572cc54d84c43001e619e075ded3274f5bb",
-      "size": 5191519
+      "sha256": "aed737534efa4ccbaefd9c0fee44c0df19c8ae6f4590f2a09fee3a5e3a9b671e",
+      "size": 5247973
     },
     {
       "os": "windows",
       "arch": "arm64",
       "kind": "portable",
       "name": "parking-ledger-windows-arm64.zip",
-      "sha256": "01df796e41aa24619cb9b7ca83ef84f3a299ace95a99d605db29c7d5d09f5c9d",
-      "size": 5946362
+      "sha256": "97af6f44a68c9699a37d4f9184d1acf5a7dc3a8e913e97dcaafa9cde3b773ed1",
+      "size": 6037630
     },
     {
       "os": "windows",
       "arch": "arm64",
       "kind": "installer",
       "name": "parking-ledger-windows-arm64-setup.exe",
-      "sha256": "d60c0a54c79cf2d80ceec13a7d945f8f94287fa4b3742033807a4f95b03d82bb",
-      "size": 4558799
+      "sha256": "72933af1af90db975f28fe3c105784c0c48890dca0cad5bd4906e4fa90ca7298",
+      "size": 4608285
     },
     {
       "os": "linux",
       "arch": "amd64",
       "kind": "portable",
       "name": "parking-ledger-linux-amd64.zip",
-      "sha256": "b9d841581ae23bcdc4b5b978e0d09e57117b4b4cf4618c7025c6296822834be7",
-      "size": 6411778
+      "sha256": "1e236e21d80b905389d51ae1dab4c9eff0fd72318a4a9723504b57d4220f9d9a",
+      "size": 6461766
     },
     {
       "os": "linux",
       "arch": "arm64",
       "kind": "portable",
       "name": "parking-ledger-linux-arm64.zip",
-      "sha256": "203ff4d8e832be9e7ddc0e6dee44d73db237185b41e094dacb701a7e766ec344",
-      "size": 5929347
+      "sha256": "3900ae1f2391d426d5dbcb77c77171b4be37084270b52be48a3b58e3c07e7342",
+      "size": 5984479
     },
     {
       "os": "darwin",
       "arch": "amd64",
       "kind": "portable",
       "name": "parking-ledger-darwin-amd64.zip",
-      "sha256": "f77945e33968fa1de0306005e07da998bc438c66348aeaf3203509a724c3e045",
-      "size": 7456777
+      "sha256": "aa480def110d5d1af89be9909c2a335eeae1ffd6b2fb1f5d12391f1b63d098f7",
+      "size": 7552965
     },
     {
       "os": "darwin",
       "arch": "arm64",
       "kind": "portable",
       "name": "parking-ledger-darwin-arm64.zip",
-      "sha256": "f50b2caa2ba7d59703073bc7113c6150e60eb7fe71c9362b0332c61cda7204ac",
-      "size": 7103301
+      "sha256": "755da1560a9781fbe4663f859562e1e91d8317d226ad7c17f28408b00303cd4e",
+      "size": 7171188
     },
     {
       "os": "android",
       "arch": "arm64",
       "kind": "apk",
       "name": "keytop-helper-android-arm64.apk",
-      "sha256": "fa9070a881b0b01672cda63dc1051200f5f3fcb8a979ab2f5413dc04a36e79b8",
-      "size": 5350150
+      "sha256": "69e49c31b6a049e83a91898cc0608ee677401f3d7479ade25f47f66ffd424b41",
+      "size": 5731078
     },
     {
       "os": "android",
       "arch": "amd64",
       "kind": "apk",
       "name": "keytop-helper-android-amd64.apk",
-      "sha256": "f4df163344cc3d0f88a014f93a8651d878c1315cefccb5afa6b323524de77a12",
-      "size": 5706499
+      "sha256": "e6e7c813cd6564bbd1291407e6efcec7d712765a9ff5184fa80eac2dee31236c",
+      "size": 6099715
     }
   ],
-  "fetchedAt": "2026-11-19T05:29:09.135Z"
+  "fetchedAt": "2026-11-19T06:16:24.142Z"
 }

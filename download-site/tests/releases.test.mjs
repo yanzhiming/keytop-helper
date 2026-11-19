@@ -16,6 +16,7 @@ test('proxies the fixed public manifest as JSON without caching; ignores caller 
   assert.equal(response.status, 200)
   assert.deepEqual(await response.json(), manifest)
   assert.equal(response.headers.get('Cache-Control'), 'no-store')
+  assert.equal(response.headers.get('X-Robots-Tag'), 'noindex, nofollow, noarchive, nosnippet')
   assert.match(upstream, /^https:\/\/cnb\.cool\/yanzhiming\/keytop-helper\/-\/releases\/latest\/download\/update\.json\?t=\d+$/)
 })
 
