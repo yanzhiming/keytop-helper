@@ -87,7 +87,7 @@ func (a *App) handler() http.Handler {
 			static.ServeHTTP(w, r)
 			return
 		}
-		postPaths := []string{"/api/settings/backup", "/api/settings/restore", "/api/feishu/test", "/api/redeem/preview", "/api/backup", "/api/redeem", "/api/record/room", "/api/record/edit", "/api/record/verify", "/api/feishu/pull", "/api/sync"}
+		postPaths := []string{"/api/settings/share", "/api/settings/share/inspect", "/api/settings/share/import", "/api/settings/backup", "/api/settings/restore", "/api/feishu/test", "/api/redeem/preview", "/api/backup", "/api/redeem", "/api/record/room", "/api/record/edit", "/api/record/verify", "/api/feishu/pull", "/api/sync"}
 		p := r.URL.Path
 		isPost := contains(postPaths, p) || p == "/api/settings" && r.Method == "POST"
 		if isPost && r.Method != "POST" || !isPost && r.Method != "GET" {
@@ -154,6 +154,14 @@ func (a *App) route(r *http.Request, in M) (M, error) {
 	p := r.URL.Path
 	query := r.URL.Query()
 	switch p {
+	case "/api/updates/check":
+		return a.webUpdates.check(r.Context(), query.Get("force") == "1"), nil
+	case "/api/settings/share":
+		return a.createConfigShare(s(in["password"]))
+	case "/api/settings/share/inspect":
+		return a.inspectConfigShare(s(in["qr"]), s(in["password"]))
+	case "/api/settings/share/import":
+		return a.importConfigShare(s(in["qr"]), s(in["password"]), s(in["staff"]))
 	case "/api/settings/backup":
 		return a.downloadSettingsBackup(s(in["password"]))
 	case "/api/settings/restore":

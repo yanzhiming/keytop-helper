@@ -4,9 +4,10 @@
 
 Go 通过固定版本 gomobile 生成 JNI 库，直接运行同一套后端、SQLite 和嵌入网页。安卓使用经 NDK 编译并内置的 SQLite（mattn/go-sqlite3），规避安卓对部分旧系统调用的限制；桌面继续使用纯 Go SQLite 驱动。数据库结构和业务逻辑保持一致，CI 分别验证两个驱动。进程首次启动随机选择 127.0.0.1 端口，并生成私有会话令牌；WebView 初始请求设置 HttpOnly/SameSite Cookie，其他应用不能只凭本机地址读取台账。网页仅允许本地资源和接口，外部 HTTPS 链接交给系统浏览器。
 
-- 网页顶部应用菜单：重新加载、手动检查更新、关于（作者、版本、包名、仓库及开源许可）。
+- 网页顶部“扫码配置”直接调用相机读取配置二维码；重新加载、手动检查更新和关于（作者、版本、包名、仓库及开源许可）移至“设置 → 基本设置 → 应用信息与更新”。
 - 无开机启动、服务重启、后台自动安装或安装权限。
 - 车牌复制与粘贴使用系统剪贴板；设置备份、台账 CSV 导出和备份上传使用系统文档选择器，不要求全盘存储权限。
+- 首次配置支持扫描桌面端生成的加密配置二维码，也可选择二维码图片；详见[二维码首配](CONFIG_SHARING.md)。相机权限仅扫码时申请，拒绝后仍能选择图片。
 - 业务设置仍在网页完成。安卓数据位于应用私有文件目录，不会自动复制电脑账号或台账；可通过带密码的 `.plbackup` 导入配置。
 - 安卓可能暂停或终止后台进程；重新打开后继续待补写队列。已发出但没有明确结果的抵扣保留为待核实，不自动重复抵扣。
 - 更新从公开 CNB Release 的 `update.json` 选择本机架构的 APK。手动下载后校验大小、SHA256、包名、版本及与已安装应用相同的签名；用户保存 APK 后从文件管理器安装。覆盖升级保留数据，卸载会删除应用私有数据。
@@ -25,7 +26,7 @@ node scripts/frontend-notices.mjs
 # 仅编译验证，不产生可安装的签名包：
 go run ./cmd/build-android -version 0.0.0 -unsigned
 # 正式安装包；密码通过文件传递，不出现在命令行：
-go run ./cmd/build-android -version 1.2.4 \
+go run ./cmd/build-android -version 1.2.6 \
   -keystore /private/path/android-release.jks \
   -password-file /private/path/android-release.password
 ```
@@ -34,11 +35,15 @@ go run ./cmd/build-android -version 1.2.4 \
 
 ## 签名与发行
 
-正式签名密钥由用户保存在本机私有目录，不提交 Git，不上传 CNB。请另外妥善备份密钥和密码；丢失后相同包名的新版无法覆盖安装。`.gitignore` 已排除签名文件。CI 只编译和检查 unsigned 包，不上传不可安装的 unsigned APK，也不会生成新的临时密钥冒充正式版。
+正式签名密钥需要固定保存，后续 APK 才能覆盖安装。请保管好本机私有签名文件和密码；`.gitignore` 排除了签名文件，公开应用仓库不包含密钥。
 
-桌面标签发行完成后，在持有本机密钥的环境对同一提交和版本构建所有发行包：先执行 `go run ./cmd/build -version 1.2.4 -windows-installer`，再执行上面的安卓签名构建并添加 `-merge-manifest`。该选项将 APK 信息合并到 `dist/update.json` 并重建 `SHA256SUMS`；合并前要求桌面与安卓版本一致。
+推送 `v*` 发版标签后，CI 从用户配置的私密密钥仓库导入 `KEYTOP_ANDROID_KEYSTORE_B64` 和 `KEYTOP_ANDROID_KEYSTORE_PASSWORD`，在权限受限的临时目录中生成签名文件，对 ARM64/amd64 APK 签名，合并同一次桌面构建的 `update.json` 并重建 `SHA256SUMS`，最后上传 Release。任务结束清理临时签名文件；普通主分支推送和手动触发只发布下载站，PR 不构建应用或读取签名密钥。
 
-将正式 APK、合并后的 `update.json` 与 `SHA256SUMS` 上传到同一 CNB Release，并保证其他附件也是本次本机构建对应的文件。不要混用 CI 与本机产生的不同二进制及校验清单。后续安卓正式发版同样在本机签名发布；CI 保持不接触私钥。
+需要本机手动发行时，先执行 `go run ./cmd/build -version 1.2.6 -windows-installer`，再执行上面的安卓签名构建并添加 `-merge-manifest`。合并前要求桌面与安卓版本一致。所有附件和校验清单必须来自同一组对应构建，避免混用 CI 与本机产生的不同二进制哈希。
+
+## 前端新版本提醒
+
+安卓和桌面浏览器都会在页面顶部展示新版本号，基本设置中显示当前版本及手动检查按钮。元数据检查每 6 小时执行一次，不下载应用、不改变自动安装授权。安卓“下载更新”进入原生手动更新流程，继续验证 APK 大小、SHA256、包名、版本和签名；桌面浏览器提供运行后端所在系统与架构的对应安装包。
 
 ## Waydroid
 

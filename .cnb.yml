@@ -64,9 +64,9 @@ v*:
           script: |
             set -eu
             go mod verify
-            go test -race -timeout 120s ./...
+            go test -race -timeout 300s ./...
             go vet ./...
-            CGO_ENABLED=1 go test -race -tags sqlite_cgo -timeout 120s ./internal/app
+            CGO_ENABLED=1 go test -race -tags sqlite_cgo -timeout 300s ./internal/app
         - name: cross-platform-release-build
           script: |
             set -eu

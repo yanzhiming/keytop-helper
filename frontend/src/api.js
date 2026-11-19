@@ -25,6 +25,17 @@ export function api(path, opts) {
     const data = await r.json()
     if (!r.ok) throw new Error(data.detail || data.code || 'HTTP_' + r.status)
     return data
+  }).catch((e) => {
+    // fetch rejects with TypeError when the network is down or the local
+    // service is unreachable; surface a uniform prompt and notify the banner.
+    if (e instanceof TypeError) {
+      window.dispatchEvent(new CustomEvent('app-network-error'))
+      const err = new Error(CODES.NETWORK)
+      err.code = 'NETWORK'
+      err.network = true
+      throw err
+    }
+    throw e
   })
 }
 

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { SettingsOutline, PersonOutline, NotificationsOutline, ListOutline, EllipsisVertical } from '@vicons/ionicons5'
+import { SettingsOutline, PersonOutline, NotificationsOutline, ListOutline, ScanOutline, DownloadOutline } from '@vicons/ionicons5'
 import { androidApp } from '../android'
 
 const props = defineProps({
@@ -15,7 +15,7 @@ const props = defineProps({
   mobile: Boolean,
   ledgerOpen: Boolean
 })
-const emit = defineEmits(['open-settings', 'update:staffName', 'open-tasks', 'refresh-status', 'open-ledger'])
+const emit = defineEmits(['open-settings', 'update:staffName', 'open-tasks', 'refresh-status', 'open-ledger', 'scan-config', 'download-app'])
 const notificationsOpen = ref(false)
 const notificationCount = computed(() => props.pending + props.unresolved + (props.feishuSync?.error ? 1 : 0))
 watch(notificationsOpen, (open) => { if (open) emit('refresh-status') })
@@ -39,8 +39,11 @@ function onStaffChange(v) {
       <h1 v-if="!androidApp">{{ title }}</h1>
     </div>
     <div class="head-right">
-      <n-button v-if="androidApp" size="small" quaternary circle aria-label="应用菜单" @click="androidApp.showMenu()">
-        <template #icon><n-icon><EllipsisVertical /></n-icon></template>
+      <n-button v-if="!androidApp" size="small" type="primary" secondary :circle="mobile" aria-label="下载 App" @click="emit('download-app')">
+        <template #icon><n-icon><DownloadOutline /></n-icon></template><template v-if="!mobile">下载 App</template>
+      </n-button>
+      <n-button v-if="androidApp" size="small" type="primary" secondary aria-label="扫码配置" @click="emit('scan-config')">
+        <template #icon><n-icon><ScanOutline /></n-icon></template>扫码配置
       </n-button>
       <n-icon class="staff-icon"><PersonOutline /></n-icon>
       <n-select

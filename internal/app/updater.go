@@ -53,12 +53,7 @@ func newUpdater(service *Service, exe, current string, exit func()) *Updater {
 			}
 		}
 	}
-	u := &Updater{targetOS: runtime.GOOS, targetArch: runtime.GOARCH, service: service, exe: exe, base: release.Repository, client: &http.Client{Timeout: 60 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
-		if len(via) > 8 || req.URL.Scheme != "https" {
-			return fmt.Errorf("不安全的更新下载跳转")
-		}
-		return nil
-	}}, state: UpdateState{Current: current, Auto: auto, CanInstall: ready, Message: message}, wake: make(chan bool, 1), done: make(chan struct{}), install: launchUpdateInstaller, exit: exit}
+	u := &Updater{targetOS: runtime.GOOS, targetArch: runtime.GOARCH, service: service, exe: exe, base: release.Repository, client: updateHTTPClient(60 * time.Second), state: UpdateState{Current: current, Auto: auto, CanInstall: ready, Message: message}, wake: make(chan bool, 1), done: make(chan struct{}), install: launchUpdateInstaller, exit: exit}
 	return u
 }
 func (u *Updater) snapshot() UpdateState { u.mu.Lock(); defer u.mu.Unlock(); return u.state }
@@ -125,31 +120,7 @@ func (u *Updater) setAutomatic(enabled bool) error {
 	return nil
 }
 func (u *Updater) request(ctx context.Context, target string, limit int64) ([]byte, error) {
-	req, e := http.NewRequestWithContext(ctx, "GET", target, nil)
-	if e != nil {
-		return nil, e
-	}
-	req.Header.Set("User-Agent", "KeytopHelper/"+u.snapshot().Current)
-	req.Header.Set("Cache-Control", "no-cache")
-	response, e := u.client.Do(req)
-	if e != nil {
-		return nil, fmt.Errorf("暂时无法连接更新仓库，请稍后重试")
-	}
-	defer response.Body.Close()
-	if response.StatusCode == 404 {
-		return nil, fmt.Errorf("仓库尚未发布可用的安装版更新")
-	}
-	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("更新仓库暂不可用（HTTP %d）", response.StatusCode)
-	}
-	data, e := io.ReadAll(io.LimitReader(response.Body, limit+1))
-	if e != nil {
-		return nil, fmt.Errorf("更新信息下载未完成")
-	}
-	if int64(len(data)) > limit {
-		return nil, fmt.Errorf("更新文件超出大小限制")
-	}
-	return data, nil
+	return requestUpdate(ctx, u.client, u.snapshot().Current, target, limit)
 }
 func (u *Updater) run(ctx context.Context, automatic, install bool) {
 	u.mu.Lock()

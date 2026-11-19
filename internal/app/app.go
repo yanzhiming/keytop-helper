@@ -13,6 +13,7 @@ import (
 )
 
 type App struct {
+	webUpdates *webUpdateChecker
 	store      *Store
 	root       string
 	logger     *log.Logger
@@ -54,7 +55,7 @@ type pullJob struct {
 func newApp(root string, c Config, st *Store, logger *log.Logger) *App {
 	cloud := newFeishu(c.Feishu)
 	cloud.attachStore(st)
-	return &App{root: root, cfg: c, store: st, logger: logger, parking: newKeytop(c.Keytop), cloud: cloud, active: map[string]bool{}, wake: make(chan struct{}, 1), pullWake: make(chan struct{}, 1)}
+	return &App{webUpdates: runtimeWebUpdates(), root: root, cfg: c, store: st, logger: logger, parking: newKeytop(c.Keytop), cloud: cloud, active: map[string]bool{}, wake: make(chan struct{}, 1), pullWake: make(chan struct{}, 1)}
 }
 func (a *App) pullState() M {
 	a.lastMu.RLock()

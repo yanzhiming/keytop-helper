@@ -2,11 +2,15 @@
 import { ref, reactive, watch } from 'vue'
 import { api, postJson, CODES } from '../api'
 import SettingsBackup from './SettingsBackup.vue'
-const props = defineProps({ show: Boolean })
+import SettingsConfigShare from './SettingsConfigShare.vue'
+import AppUpdatePanel from './AppUpdatePanel.vue'
+import { androidApp } from '../android'
+const props = defineProps({ show: Boolean, initialTab: String, scanRequest: Number })
 const emit = defineEmits(['update:show', 'saved'])
 const staffList=ref([]),staffNew=ref(''),username=ref(''),password=ref(''),title=ref('科拓酒店停车台账助手')
 const pwdPlaceholder=ref('密码'),secretPlaceholder=ref('App Secret'),link=ref(''),tab=ref('general')
-const backupBusy=ref(false)
+const handledScan=ref(0)
+const backupBusy=ref(false),shareBusy=ref(false),configured=ref(false)
 const saving=ref(false),testing=ref(false),msg=ref(''),msgKind=ref('info'),fsState=ref('')
 const keytop=reactive({baseUrl:'https://kos.keytop.cn',couponId:null,stcLotId:'',couponName:'停车抵扣券',timeoutSec:20,inventoryWarnBelow:10})
 const fs=reactive({enabled:true,appId:'',appSecret:'',appToken:'',tableId:''})
@@ -17,7 +21,7 @@ async function openSettings(){
   setMsg('info','');password.value='';link.value='';fs.appSecret=''
   try{
     const r=await api('/api/settings');if(!r.ok)throw Error('读取设置失败')
-    staffList.value=[...(r.staff||[])];username.value=r.username||'';title.value=r.title||'科拓酒店停车台账助手'
+    configured.value=!!r.configured;staffList.value=[...(r.staff||[])];username.value=r.username||'';title.value=r.title||'科拓酒店停车台账助手'
     pwdPlaceholder.value=r.hasPassword?'已保存，留空则不修改':'密码'
     Object.assign(keytop,r.keytop||{});keytop.couponId=Number(keytop.couponId)||null;keytop.stcLotId=String(keytop.stcLotId??'')
     const f=r.feishu||{};Object.assign(fs,{enabled:f.enabledFlag??true,appId:f.appId||'',appSecret:'',appToken:f.appToken||'',tableId:f.tableId||''})
@@ -26,7 +30,8 @@ async function openSettings(){
     fsState.value=f.enabled?'已连接，后台每分钟更新台账':'填写连接信息后可测试连接'
   }catch(e){setMsg('error',e.message||'读取设置失败')}
 }
-watch(()=>props.show,show=>{if(show)openSettings()})
+watch(()=>props.show,show=>{if(show){tab.value=props.initialTab||'general';openSettings()}})
+watch(()=>props.scanRequest,()=>{if(props.show)tab.value='share'})
 function addStaff(){const name=staffNew.value.trim();if(!name)return;if(staffList.value.includes(name)){setMsg('error','该登记人已存在');return};staffList.value.push(name);staffNew.value='';setMsg('info','')}
 function onLink(){const b=link.value.match(/\/base\/([A-Za-z0-9]+)/),t=link.value.match(/[?&]table=(tbl[A-Za-z0-9]+)/);if(b)fs.appToken=b[1];if(t)fs.tableId=t[1]}
 function feishuInput(){return {...fs,appId:fs.appId.trim(),appToken:fs.appToken.trim(),tableId:fs.tableId.trim(),fieldMap:{...fieldMap}}}
@@ -46,8 +51,9 @@ async function save(){
 
 <template>
   <n-modal :show="show" preset="card" title="设置" style="width:620px;max-width:94vw;max-height:90dvh"
+    :auto-focus="false"
     :content-style="{maxHeight:'65dvh',overflowY:'auto',padding:'8px 20px 20px'}" :bordered="false"
-    :mask-closable="!saving&&!backupBusy" :closable="!saving&&!backupBusy" :close-on-esc="!saving&&!backupBusy" @update:show="value=>emit('update:show',value)">
+    :mask-closable="!saving&&!backupBusy&&!shareBusy" :closable="!saving&&!backupBusy&&!shareBusy" :close-on-esc="!saving&&!backupBusy&&!shareBusy" @update:show="value=>emit('update:show',value)">
     <n-tabs v-model:value="tab" type="line" animated>
       <n-tab-pane name="general" tab="基本设置">
         <n-form label-placement="top" :show-feedback="false" class="settings-form">
@@ -58,6 +64,8 @@ async function save(){
               <n-input-group class="staff-add"><n-input v-model:value="staffNew" placeholder="输入姓名后添加" :maxlength="12" @keydown.enter.prevent="addStaff" /><n-button type="primary" ghost @click="addStaff">添加</n-button></n-input-group>
             </n-space>
           </n-form-item>
+          <AppUpdatePanel />
+          <n-button v-if="androidApp" @click="androidApp.showMenu()" style="margin-top:16px">应用信息与更新</n-button>
         </n-form>
       </n-tab-pane>
       <n-tab-pane name="parking" tab="停车平台">
@@ -95,9 +103,10 @@ async function save(){
           <n-text depth="3">按登记日期倒序显示；启动时和后台每分钟更新，刷新按钮也会读取飞书最新数据。历史记录不设保留期限。</n-text>
         </n-space>
       </n-tab-pane>
+      <n-tab-pane name="share" :tab="androidApp?'扫码配置':'配置分享'"><SettingsConfigShare :active="show&&tab==='share'" :configured="configured" :scan-request="scanRequest>handledScan?scanRequest:0" @scan-started="handledScan=scanRequest" @busy="shareBusy=$event" @imported="openSettings();emit('saved')" /></n-tab-pane>
       <n-tab-pane name="backup" tab="备份恢复"><SettingsBackup @busy="backupBusy=$event" @restored="openSettings();emit('saved')" /></n-tab-pane>
     </n-tabs>
     <n-alert v-if="msg" :type="msgKind" style="margin-top:12px">{{ msg }}</n-alert>
-    <template #footer><n-flex justify="end"><n-button :disabled="saving||backupBusy" @click="emit('update:show',false)">取消</n-button><n-button type="primary" :loading="saving" :disabled="backupBusy" @click="save">保存</n-button></n-flex></template>
+    <template #footer><n-flex justify="end"><n-button :disabled="saving||backupBusy||shareBusy" @click="emit('update:show',false)">取消</n-button><n-button v-if="tab!=='share'" type="primary" :loading="saving" :disabled="backupBusy||shareBusy" @click="save">保存</n-button></n-flex></template>
   </n-modal>
 </template>

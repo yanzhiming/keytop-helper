@@ -47,7 +47,7 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> chooser;
     private byte[] pendingBytes;
     private File pendingFile;
-    private static final int OPEN_FILE = 41, SAVE_FILE = 42;
+    private static final int OPEN_FILE = 41, SAVE_FILE = 42, SCAN_CONFIG = 43;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -207,6 +207,17 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == SCAN_CONFIG) {
+            scanningConfig = false;
+            try {
+                JSONObject event = new JSONObject();
+                String qr = result == RESULT_OK && data != null ? data.getStringExtra("qr") : null;
+                if (qr != null && qr.startsWith("KTHSET1:") && qr.length() <= 1800) event.put("qr", qr);
+                else event.put("cancelled", true);
+                if (!destroyed && trustedPage && web != null) web.evaluateJavascript("window.dispatchEvent(new CustomEvent('keytop-config-scan',{detail:" + event.toString() + "}))", null);
+            } catch (Exception failure) { toast("无法读取扫码结果，请重试"); }
+            return;
+        }
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
         if (uri != null && !"content".equals(uri.getScheme())) uri = null;
         final Uri document = uri;
@@ -232,7 +243,21 @@ public final class MainActivity extends Activity {
         while ((count = in.read(buffer)) != -1) { if (result.size() + count > max) throw new IOException("文件超过大小限制"); result.write(buffer,0,count); }
         return result.toByteArray();
     }
+    private boolean scanningConfig;
     private final class Bridge {
+        @JavascriptInterface public void scanConfig() {
+            if (!trustedPage) return;
+            runOnUiThread(() -> {
+                if (destroyed || !trustedPage || scanningConfig) return;
+                scanningConfig = true;
+                try { startActivityForResult(new Intent(MainActivity.this, ConfigScannerActivity.class), SCAN_CONFIG); }
+                catch (Exception failure) {
+                    scanningConfig = false;
+                    if (web != null) web.evaluateJavascript("window.dispatchEvent(new CustomEvent('keytop-config-scan',{detail:{error:'无法打开扫码窗口，请重试'}}))", null);
+                }
+            });
+        }
+        @JavascriptInterface public void checkUpdate() { if (trustedPage) runOnUiThread(() -> { if (!destroyed && trustedPage) MainActivity.this.checkUpdate(); }); }
         @JavascriptInterface public void showMenu() { if (trustedPage) runOnUiThread(() -> menu()); }
         @JavascriptInterface public void copyText(String text) {
             if (!trustedPage || text == null || text.length() > 128) return;

@@ -55,6 +55,10 @@ func run() error {
 			return err
 		}
 	}
+	zxingJar, err := zxingCore()
+	if err != nil {
+		return err
+	}
 	build, err := filepath.Abs("android/build")
 	if err != nil {
 		return err
@@ -116,6 +120,12 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	zxingLicense, err := os.ReadFile("licenses/zxing.txt")
+	if err != nil {
+		return err
+	}
+	notices = append(notices, []byte("\n\n=== ZXing Core "+zxingVersion+" (Apache-2.0) ===\nhttps://github.com/zxing/zxing\n")...)
+	notices = append(notices, zxingLicense...)
 	if err = os.WriteFile(filepath.Join(build, "assets", "THIRD-PARTY-NOTICES.txt"), notices, 0644); err != nil {
 		return err
 	}
@@ -140,7 +150,7 @@ func run() error {
 		}
 	}
 	boot := platform + string(os.PathListSeparator) + filepath.Join(buildTools, "core-lambda-stubs.jar")
-	args := append([]string{"-encoding", "UTF-8", "-source", "8", "-target", "8", "-bootclasspath", boot, "-classpath", filepath.Join(build, "aar", "classes.jar"), "-d", filepath.Join(build, "classes")}, sources...)
+	args := append([]string{"-encoding", "UTF-8", "-source", "8", "-target", "8", "-bootclasspath", boot, "-classpath", filepath.Join(build, "aar", "classes.jar") + string(os.PathListSeparator) + zxingJar, "-d", filepath.Join(build, "classes")}, sources...)
 	if err = command("javac", args...); err != nil {
 		return err
 	}
@@ -148,7 +158,7 @@ func run() error {
 		return err
 	}
 	dex := filepath.Join(build, "dex.jar")
-	if err = command(filepath.Join(buildTools, "d8"), "--min-api", "26", "--lib", platform, "--output", dex, filepath.Join(build, "shell.jar"), filepath.Join(build, "aar", "classes.jar")); err != nil {
+	if err = command(filepath.Join(buildTools, "d8"), "--min-api", "26", "--lib", platform, "--output", dex, filepath.Join(build, "shell.jar"), filepath.Join(build, "aar", "classes.jar"), zxingJar); err != nil {
 		return err
 	}
 	if err = os.MkdirAll("dist", 0755); err != nil {

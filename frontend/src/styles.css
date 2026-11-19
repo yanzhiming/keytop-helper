@@ -1,7 +1,9 @@
 :root { --navy: var(--ui-primaryColor); --muted: var(--ui-textColor3); --red: var(--ui-errorColor); --red-bg: color-mix(in srgb, var(--red) 10%, var(--ui-cardColor)); color: var(--ui-textColor2); background: var(--ui-bodyColor); font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", Arial, sans-serif; }
 * { box-sizing: border-box; }
 html, body, #app, #app > .n-config-provider { width: 100%; height: 100%; overflow: hidden; }
-body { margin: 0; }
+body { margin: 0; user-select: none; -webkit-user-select: none; }
+/* Only form fields and explicitly copyable text stay selectable. */
+input, textarea, [contenteditable="true"], .selectable { user-select: text; -webkit-user-select: text; }
 .app { height: 100%; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 header { flex-shrink: 0; background: var(--ui-cardColor); border-bottom: 1px solid var(--ui-dividerColor); padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 header h1 { font-size: 18px; margin: 0; font-weight: 600; color: var(--ui-textColor1); }
