@@ -103,6 +103,7 @@ func (a *App) downloadSettingsBackup(password string) (M, error) {
 	config, _, cloud := a.snapshot()
 	// Window port and ledger contents are outside the three web settings groups.
 	config.Port = 0
+	config.Updates = UpdateConfig{}
 	config.Labels = nil
 	config.CSVHeader = nil
 	payload := settingsBackup{Format: "keytop-settings", Schema: 1, CreatedAt: iso(), Config: config}

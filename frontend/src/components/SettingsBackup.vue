@@ -1,6 +1,7 @@
 <script setup>
 import { ref, watch } from 'vue'
 import { postJson } from '../api'
+import { saveDownload } from '../android'
 const emit=defineEmits(['restored','busy'])
 const mode=ref(''),busy=ref(false),fileInput=ref(null),fileName=ref(''),backupData=ref('')
 const password=ref(''),confirmation=ref(''),error=ref(''),message=ref('')
@@ -24,9 +25,9 @@ async function submit(){
   if(mode.value==='download'){
    const response=await fetch('/api/settings/backup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:password.value})})
    if(!response.ok||!response.headers.get('Content-Type')?.startsWith('application/octet-stream')){const r=await response.json();throw Error(r.message||'备份失败')}
-   const blob=await response.blob(),url=URL.createObjectURL(blob),anchor=document.createElement('a')
-   anchor.href=url;anchor.download=response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1]||'keytop-settings.plbackup';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
-   message.value='加密设置备份已下载，恢复时需要相同的备份密码'
+   const filename=response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1]||'keytop-settings.plbackup'
+   await saveDownload(await response.blob(),filename)
+   message.value='加密设置备份已准备好，请保存文件；恢复时需要相同的备份密码'
   }else{
    const result=await postJson('/api/settings/restore',{password:password.value,backup:backupData.value})
    if(!result.ok)throw Error(result.message||'恢复失败')

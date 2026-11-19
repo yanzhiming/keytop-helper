@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { SettingsOutline, PersonOutline, NotificationsOutline, ListOutline } from '@vicons/ionicons5'
+import { SettingsOutline, PersonOutline, NotificationsOutline, ListOutline, EllipsisVertical } from '@vicons/ionicons5'
+import { androidApp } from '../android'
 
 const props = defineProps({
   title: { type: String, default: '科拓酒店停车台账助手' },
@@ -35,6 +36,9 @@ function onStaffChange(v) {
   <header>
     <h1>{{ title }}</h1>
     <div class="head-right">
+      <n-button v-if="androidApp" size="small" quaternary circle aria-label="应用菜单" @click="androidApp.showMenu()">
+        <template #icon><n-icon><EllipsisVertical /></n-icon></template>
+      </n-button>
       <n-icon class="staff-icon"><PersonOutline /></n-icon>
       <n-select
         class="staff-select"

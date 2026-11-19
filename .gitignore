@@ -29,3 +29,12 @@
 
 # Encrypted settings exports still contain private configuration
 *.plbackup
+
+# Android generated files and private release signing material
+/android/build/
+/android/app/libs/
+/android/local.properties
+*.jks
+*.keystore
+*.password
+/android/signing.properties

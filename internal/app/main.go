@@ -1,3 +1,5 @@
+//go:build !android
+
 package app
 
 import (
@@ -12,12 +14,6 @@ import (
 	"syscall"
 	"time"
 )
-
-var version = "dev"
-
-const authorInfo = "作者：Siem <yan@zhiming.xyz>"
-
-func versionInfo() string { return "版本：" + version }
 
 func init() { runtime.LockOSThread() }
 
@@ -115,8 +111,11 @@ func run() error {
 			logger.Printf("open browser: %v", e)
 		}
 	}
+	updater := newUpdater(service, exe, version, requestStop)
+	updater.start()
+	defer updater.close()
 	if !*noUI {
-		control := Control{Service: service, Exe: exe, Root: root, Done: done, Exit: requestStop, NoTray: *noTray, Minimized: *minimized}
+		control := Control{Updater: updater, Service: service, Exe: exe, Root: root, Done: done, Exit: requestStop, NoTray: *noTray, Minimized: *minimized}
 		if e = runControl(control); e != nil {
 			logger.Printf("native UI unavailable: %v", e)
 			fmt.Fprintln(os.Stderr, "原生窗口不可用，服务继续运行：", e)

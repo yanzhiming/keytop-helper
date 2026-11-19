@@ -34,13 +34,18 @@ type FeishuConfig struct {
 	TableID   string            `json:"tableId"`
 	FieldMap  map[string]string `json:"fieldMap"`
 }
+type UpdateConfig struct {
+	Automatic bool `json:"automatic"`
+}
+
 type Config struct {
-	Port   int               `json:"port"`
-	Keytop KeytopConfig      `json:"keytop"`
-	Feishu FeishuConfig      `json:"feishu"`
-	Staff  []string          `json:"staff"`
-	Labels map[string]string `json:"labels"`
-	UI     struct {
+	Updates UpdateConfig      `json:"updates"`
+	Port    int               `json:"port"`
+	Keytop  KeytopConfig      `json:"keytop"`
+	Feishu  FeishuConfig      `json:"feishu"`
+	Staff   []string          `json:"staff"`
+	Labels  map[string]string `json:"labels"`
+	UI      struct {
 		Title string `json:"title"`
 	} `json:"ui"`
 	CSVHeader []string `json:"csvHeader"`

@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux && !android
 
 package app
 
@@ -28,6 +28,13 @@ type gtkAPI struct {
 	HeaderNew          func() uintptr                                                  `c:"gtk_header_bar_new"`
 	HeaderSetTitle     func(uintptr, string)                                           `c:"gtk_header_bar_set_title"`
 	HeaderPackEnd      func(uintptr, uintptr)                                          `c:"gtk_header_bar_pack_end"`
+	FrameNew           func(string) uintptr                                            `c:"gtk_frame_new"`
+	SeparatorNew       func(int32) uintptr                                             `c:"gtk_separator_new"`
+	StyleContext       func(uintptr) uintptr                                           `c:"gtk_widget_get_style_context"`
+	StyleClass         func(uintptr, string)                                           `c:"gtk_style_context_add_class"`
+	LabelMaxWidth      func(uintptr, int32)                                            `c:"gtk_label_set_max_width_chars"`
+	WidgetSize         func(uintptr, int32, int32)                                     `c:"gtk_widget_set_size_request"`
+	ButtonLabel        func(uintptr, string)                                           `c:"gtk_button_set_label"`
 	BoxNew             func(int32, int32) uintptr                                      `c:"gtk_box_new"`
 	BoxPackStart       func(uintptr, uintptr, int32, int32, uint32)                    `c:"gtk_box_pack_start"`
 	BoxPackEnd         func(uintptr, uintptr, int32, int32, uint32)                    `c:"gtk_box_pack_end"`
@@ -93,7 +100,7 @@ func runControl(c Control) error {
 	}
 	window := g.WindowNew(0)
 	g.WindowSetTitle(window, "科拓酒店停车台账助手")
-	g.WindowSetSize(window, 420, 290)
+	g.WindowSetSize(window, 440, 500)
 	g.WindowSetResizable(window, 0)
 	g.WindowSetPosition(window, 1)
 	header := g.HeaderNew()
@@ -103,47 +110,85 @@ func runControl(c Control) error {
 	g.HeaderPackEnd(header, minimize)
 	g.WindowSetTitlebar(window, header)
 	content := g.BoxNew(1, 14)
-	g.ContainerBorder(content, 24)
+	g.ContainerBorder(content, 20)
 	g.ContainerAdd(window, content)
+	dim := func(widget uintptr) { g.StyleClass(g.StyleContext(widget), "dim-label") }
+	frame := g.FrameNew("服务信息")
+	g.BoxPackStart(content, frame, 0, 0, 0)
+	info := g.BoxNew(1, 8)
+	g.ContainerBorder(info, 14)
+	g.ContainerAdd(frame, info)
 	status := g.LabelNew("")
 	g.WidgetHAlign(status, 1)
-	g.BoxPackStart(content, status, 0, 0, 0)
+	g.BoxPackStart(info, status, 0, 0, 0)
 	address := g.LabelNew("")
 	g.WidgetHAlign(address, 1)
-	g.BoxPackStart(content, address, 0, 0, 0)
+	g.BoxPackStart(info, address, 0, 0, 0)
+	g.BoxPackStart(info, g.SeparatorNew(0), 0, 0, 2)
 	row := g.BoxNew(0, 12)
-	g.BoxPackStart(content, row, 0, 0, 0)
-	portLabel := g.LabelNew("端口")
-	g.BoxPackStart(row, portLabel, 0, 0, 0)
+	g.BoxPackStart(info, row, 0, 0, 0)
+	g.BoxPackStart(row, g.LabelNew("服务端口"), 0, 0, 0)
 	port := g.EntryNew()
 	g.EntryMax(port, 5)
 	g.EntryWidth(port, 8)
 	g.EntryPurpose(port, 2)
 	g.EntrySet(port, strconv.Itoa(c.Service.snapshot().Port))
-	g.BoxPackStart(row, port, 0, 0, 0)
-	hint := g.LabelNew("修改后点“重启服务”生效")
-	g.BoxPackStart(row, hint, 0, 0, 0)
-	detail := g.LabelNew("")
+	g.BoxPackEnd(row, port, 0, 0, 0)
+	hint := g.LabelNew("修改端口后，点击下方“重启服务”生效")
+	g.WidgetHAlign(hint, 1)
+	dim(hint)
+	g.LabelMarkup(hint, "<small>修改端口后，点击下方“重启服务”生效</small>")
+	g.BoxPackStart(info, hint, 0, 0, 0)
+	updateFrame := g.FrameNew("软件更新")
+	g.BoxPackStart(content, updateFrame, 0, 0, 0)
+	updateBox := g.BoxNew(1, 8)
+	g.ContainerBorder(updateBox, 12)
+	g.ContainerAdd(updateFrame, updateBox)
+	updateText := g.LabelNew(c.Updater.snapshot().Message)
+	g.LabelWrap(updateText, 1)
+	g.LabelMaxWidth(updateText, 38)
+	g.WidgetHAlign(updateText, 1)
+	g.BoxPackStart(updateBox, updateText, 0, 0, 0)
+	updateRow := g.BoxNew(0, 12)
+	g.BoxPackStart(updateBox, updateRow, 0, 0, 0)
+	autoUpdate := g.CheckNew("自动更新")
+	g.WidgetTooltip(autoUpdate, "勾选后自动检查并安装 Windows 正式版；默认关闭")
+	checkUpdate := g.ButtonNew("检查更新")
+	g.BoxPackStart(updateRow, autoUpdate, 0, 0, 0)
+	g.BoxPackEnd(updateRow, checkUpdate, 0, 0, 0)
+	detail := g.LabelNew(controlDetail(c.Service.snapshot()))
 	g.LabelWrap(detail, 1)
+	g.LabelMaxWidth(detail, 40)
 	g.WidgetHAlign(detail, 1)
+	g.WidgetSize(detail, -1, 34)
+	dim(detail)
 	g.BoxPackStart(content, detail, 1, 1, 0)
 	buttons := g.BoxNew(0, 12)
 	restart := g.ButtonNew("重启服务")
 	exit := g.ButtonNew("退出")
+	g.WidgetSize(restart, -1, 36)
+	g.WidgetSize(exit, -1, 36)
 	g.BoxPackStart(buttons, restart, 1, 1, 0)
 	g.BoxPackStart(buttons, exit, 1, 1, 0)
+	g.BoxPackStart(content, buttons, 0, 0, 0)
+	footer := g.BoxNew(0, 12)
+	g.BoxPackEnd(content, footer, 0, 0, 0)
 	auto := g.CheckNew("开机自启")
 	g.WidgetTooltip(auto, "当前用户登录后自动启动")
-	author := g.LabelNew(authorInfo)
-	g.WidgetHAlign(author, 1)
-	footer := g.BoxNew(1, 4)
-	g.BoxPackStart(footer, author, 0, 0, 0)
-	versionLabel := g.LabelNew(versionInfo())
-	g.WidgetHAlign(versionLabel, 1)
-	g.BoxPackStart(footer, versionLabel, 0, 0, 0)
-	g.BoxPackEnd(content, footer, 0, 0, 0)
-	g.BoxPackEnd(content, auto, 0, 0, 0)
-	g.BoxPackEnd(content, buttons, 0, 0, 0)
+	g.BoxPackStart(footer, auto, 0, 0, 0)
+	credits := g.BoxNew(1, 4)
+	g.BoxPackEnd(footer, credits, 0, 0, 0)
+	author := g.LabelNew("")
+	g.LabelMarkup(author, "<small>"+html.EscapeString(authorInfo)+"</small>")
+	g.WidgetHAlign(author, 2)
+	dim(author)
+	g.BoxPackStart(credits, author, 0, 0, 0)
+	versionLabel := g.LabelNew("")
+	g.LabelMarkup(versionLabel, "<small>"+html.EscapeString(versionInfo())+"</small>")
+	g.WidgetHAlign(versionLabel, 2)
+	dim(versionLabel)
+	g.BoxPackStart(credits, versionLabel, 0, 0, 0)
+
 	var tray uintptr
 	hidden := false
 	restore := func() { hidden = false; g.WidgetShowAll(window); g.WindowDeiconify(window); g.WindowPresent(window) }
@@ -175,6 +220,15 @@ func runControl(c Control) error {
 		}
 	})
 	connect(exit, "clicked", func(uintptr, uintptr) { c.Exit() })
+	connect(checkUpdate, "clicked", func(uintptr, uintptr) { c.Updater.action() })
+	syncingUpdateCheck := false
+	connect(autoUpdate, "toggled", func(uintptr, uintptr) {
+		if !syncingUpdateCheck {
+			if e := c.Updater.setAutomatic(g.CheckGet(autoUpdate) != 0); e != nil {
+				g.LabelText(detail, e.Error())
+			}
+		}
+	})
 	if tray != 0 {
 		connect(tray, "activate", func(uintptr, uintptr) { restore() })
 		connect(tray, "popup-menu", func(uintptr, uint32, uint32, uintptr) { restore() })
@@ -197,17 +251,26 @@ func runControl(c Control) error {
 	lastPort := c.Service.snapshot().Port
 	refresh := func() {
 		state := c.Service.snapshot()
+		update := c.Updater.snapshot()
+		g.LabelText(updateText, update.Message)
+		g.ButtonLabel(checkUpdate, updateButton(update))
+		g.WidgetSensitive(checkUpdate, boolInt(!update.Busy))
+		g.WidgetSensitive(autoUpdate, boolInt(update.CanInstall))
+		syncingUpdateCheck = true
+		g.CheckSet(autoUpdate, boolInt(update.Auto))
+		syncingUpdateCheck = false
 		if state.State != lastState {
-			g.LabelText(status, state.State)
+			g.LabelMarkup(status, "<b>"+html.EscapeString(state.State)+"</b>")
 			lastState = state.State
 		}
 		if state.URL != lastURL {
 			g.LabelMarkup(address, `<a href="`+html.EscapeString(state.URL)+`">`+html.EscapeString(state.URL)+`</a>`)
 			lastURL = state.URL
 		}
-		if state.Detail != lastDetail {
-			g.LabelText(detail, state.Detail)
-			lastDetail = state.Detail
+		if message := controlDetail(state); message != lastDetail {
+			g.LabelText(detail, message)
+			g.WidgetTooltip(detail, message)
+			lastDetail = message
 		}
 		if state.Busy != lastBusy {
 			g.WidgetSensitive(restart, boolInt(!state.Busy))

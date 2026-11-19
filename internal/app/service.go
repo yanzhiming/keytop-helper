@@ -28,6 +28,7 @@ type Service struct {
 	state, detail string
 	busy          atomic.Bool
 	closing       atomic.Bool
+	mobileToken   string
 }
 type ServiceState struct {
 	Port               int
@@ -72,7 +73,11 @@ func (s *Service) startLocked(override int) error {
 	s.stateMu.Lock()
 	s.port = c.Port
 	s.stateMu.Unlock()
-	listener, e := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", c.Port))
+	listenPort := c.Port
+	if s.mobileToken != "" {
+		listenPort = 0 // Android instances use an ephemeral loopback port.
+	}
+	listener, e := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", listenPort))
 	if e != nil {
 		s.setState("启动失败", fmt.Sprintf("端口 %d 无法使用：%v", c.Port, e))
 		return e
@@ -85,6 +90,12 @@ func (s *Service) startLocked(override int) error {
 	}
 	app := newApp(s.root, c, st, s.logger)
 	server := newHTTPServer(listener.Addr().String(), app)
+	if s.mobileToken != "" {
+		server.Handler = mobileSession(s.mobileToken, server.Handler)
+		s.stateMu.Lock()
+		s.port = listener.Addr().(*net.TCPAddr).Port
+		s.stateMu.Unlock()
+	}
 	done := make(chan error, 1)
 	s.app = app
 	s.server = server
@@ -174,6 +185,7 @@ func (s *Service) Close() {
 
 type Control struct {
 	Service           *Service
+	Updater           *Updater
 	Exe, Root         string
 	Done              <-chan struct{}
 	Exit              func()
@@ -193,3 +205,46 @@ func (c Control) restart(text string) error {
 	return nil
 }
 func (c Control) autostart(enabled bool) error { return setAutostart(enabled, c.Exe, c.Root) }
+
+func (s *Service) setAutomaticUpdates(enabled bool) error {
+	if s.closing.Load() {
+		return fmt.Errorf("应用正在退出")
+	}
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+	if s.app != nil {
+		s.app.cfgMu.Lock()
+		defer s.app.cfgMu.Unlock()
+		next := s.app.cfg
+		next.Updates.Automatic = enabled
+		if e := saveConfigSettings(s.root, next); e != nil {
+			return e
+		}
+		s.app.cfg = next
+		return nil
+	}
+	config, e := loadConfig(s.root)
+	if e != nil {
+		return e
+	}
+	config.Updates.Automatic = enabled
+	return saveConfigSettings(s.root, config)
+}
+func controlDetail(state ServiceState) string {
+	if state.Detail != "" {
+		return state.Detail
+	}
+	return "其他业务设置请在网页中完成。"
+}
+func updateButton(state UpdateState) string {
+	if state.Busy {
+		return "请稍候"
+	}
+	if state.Available {
+		if state.CanInstall {
+			return "立即更新"
+		}
+		return "下载新版"
+	}
+	return "检查更新"
+}

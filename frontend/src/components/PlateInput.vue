@@ -1,6 +1,7 @@
 <script setup>
 import { ref, watch, inject, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { canInputPlateChar, extractPlateCandidates, plateSlotsFromValue, contiguousPlateValue } from '../plate-input'
+import { androidApp } from '../android'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -88,7 +89,7 @@ function focusBox(i, open) {
     const el = boxEls.value[activeIdx.value]
     if (el) {
       el.focus({ preventScroll: true })
-      if (el.value) el.select()
+      if (el.value && !mobileKeyboard.value) el.select()
     }
   })
   if (open) {
@@ -261,6 +262,10 @@ function applyPastedPlate(plate) {
 }
 
 function onPasteBtn() {
+  if (androidApp?.getClipboardText) {
+    fillFromText(androidApp.getClipboardText())
+    return
+  }
   const fallback = () => {
     if (props.mode === 'noplate') return
     focusBox(0, true)

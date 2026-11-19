@@ -23,7 +23,7 @@ func runControl(c Control) error {
 	if e := windows.GetModuleHandleEx(0, nil, &instance); e != nil {
 		return e
 	}
-	var hwnd, statusLabel, addressLabel, detailLabel, port, restart, auto uintptr
+	var hwnd, statusLabel, addressLabel, detailLabel, port, restart, auto, autoUpdate, checkUpdate, updateText uintptr
 	icon := call("LoadIconW", 0, 32512)
 	trayOK, hidden := false, false
 	data := notifyIcon{ID: 1, Flags: 1 | 2 | 4, Callback: 0x8001, Icon: icon, Version: 4}
@@ -72,11 +72,29 @@ func runControl(c Control) error {
 	lastPort := 0
 	refresh := func() {
 		state := c.Service.snapshot()
+		update := c.Updater.snapshot()
+		setText(updateText, update.Message)
+		setText(checkUpdate, updateButton(update))
+		enableUpdate := uintptr(1)
+		if update.Busy {
+			enableUpdate = 0
+		}
+		call("EnableWindow", checkUpdate, enableUpdate)
+		enableAuto := uintptr(0)
+		if update.CanInstall {
+			enableAuto = 1
+		}
+		call("EnableWindow", autoUpdate, enableAuto)
+		updateChecked := uintptr(0)
+		if update.Auto {
+			updateChecked = 1
+		}
+		call("SendMessageW", autoUpdate, 0xf1, updateChecked, 0)
 		if state.State != last.State {
 			setText(statusLabel, state.State)
 		}
 		if state.Detail != last.Detail {
-			setText(detailLabel, state.Detail)
+			setText(detailLabel, controlDetail(state))
 		}
 		if state.URL != last.URL {
 			setText(addressLabel, state.URL)
@@ -141,6 +159,13 @@ func runControl(c Control) error {
 					setText(detailLabel, "设置自启动失败："+e.Error())
 				}
 				setAuto()
+			case 16:
+				if e := c.Updater.setAutomatic(call("SendMessageW", autoUpdate, 0xf0, 0, 0) != 0); e != nil {
+					setText(detailLabel, e.Error())
+				}
+				refresh()
+			case 17:
+				c.Updater.action()
 			case 14:
 				go openURL(c.Service.snapshot().URL)
 			}
@@ -208,7 +233,7 @@ func runControl(c Control) error {
 		return fmt.Errorf("RegisterClassExW failed")
 	}
 	defer call("UnregisterClassW", uintptr(unsafe.Pointer(name)), uintptr(instance))
-	width, height := scale(420), scale(370)
+	width, height := scale(440), scale(520)
 	x := (call("GetSystemMetrics", 0) - width) / 2
 	y := (call("GetSystemMetrics", 1) - height) / 2
 	hwnd = call("CreateWindowExW", 0x40000, uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(utf16("科拓酒店停车台账助手"))), 0x80000000|0x800000|0x80000|0x20000, x, y, width, height, 0, 0, uintptr(instance), 0)
@@ -222,20 +247,26 @@ func runControl(c Control) error {
 		call("SendMessageW", v, 0x30, font, 1)
 		return v
 	}
-	create("STATIC", "科拓酒店停车台账助手", 0, 22, 19, 290, 26, 0)
-	create("BUTTON", "—", 10, 365, 10, 34, 32, 0x10000)
-	statusLabel = create("STATIC", "", 0, 24, 65, 366, 24, 0)
-	addressLabel = create("STATIC", "", 14, 24, 96, 366, 22, 0x100)
-	create("STATIC", "端口", 0, 24, 135, 45, 24, 0)
-	port = create("EDIT", "", 15, 72, 131, 86, 26, 0x10000|0x800000|0x2000|0x80)
+	create("STATIC", "科拓酒店停车台账助手", 0, 20, 18, 340, 26, 0)
+	create("BUTTON", "—", 10, 385, 10, 34, 32, 0x10000)
+	create("BUTTON", "服务信息", 0, 20, 62, 396, 166, 7)
+	statusLabel = create("STATIC", "", 0, 36, 86, 364, 24, 0)
+	addressLabel = create("STATIC", "", 14, 36, 118, 364, 22, 0x100)
+	create("STATIC", "服务端口", 0, 36, 159, 100, 24, 0)
+	port = create("EDIT", "", 15, 296, 153, 104, 28, 0x10000|0x800000|0x2000|0x80)
 	call("SendMessageW", port, 0xc5, 5, 0)
-	create("STATIC", "修改后点重启服务生效", 0, 170, 135, 220, 24, 0)
-	detailLabel = create("STATIC", "", 0, 24, 167, 366, 36, 0)
-	restart = create("BUTTON", "重启服务", 11, 24, 212, 176, 34, 0x10000)
-	create("BUTTON", "退出", 12, 212, 212, 176, 34, 0x10000)
-	auto = create("BUTTON", "开机自启", 13, 24, 260, 170, 26, 0x10000|3)
-	create("STATIC", authorInfo, 0, 24, 298, 366, 22, 0)
-	create("STATIC", versionInfo(), 0, 24, 321, 366, 22, 0)
+	create("STATIC", "修改端口后，点击下方重启服务生效", 0, 36, 195, 364, 22, 0)
+	create("BUTTON", "软件更新", 0, 20, 240, 396, 102, 7)
+	updateText = create("STATIC", "", 0, 36, 263, 364, 24, 0)
+	autoUpdate = create("BUTTON", "自动更新", 16, 36, 301, 142, 26, 0x10000|3)
+	checkUpdate = create("BUTTON", "检查更新", 17, 296, 297, 104, 30, 0x10000)
+	detailLabel = create("STATIC", controlDetail(c.Service.snapshot()), 0, 24, 354, 388, 34, 0)
+	restart = create("BUTTON", "重启服务", 11, 24, 402, 188, 36, 0x10000)
+	create("BUTTON", "退出", 12, 224, 402, 188, 36, 0x10000)
+	auto = create("BUTTON", "开机自启", 13, 24, 461, 112, 26, 0x10000|3)
+	create("STATIC", authorInfo, 0, 142, 453, 270, 20, 2)
+	create("STATIC", versionInfo(), 0, 142, 477, 270, 20, 2)
+
 	refresh()
 	trayOK = addTray()
 	call("SetTimer", hwnd, 1, 250, 0)

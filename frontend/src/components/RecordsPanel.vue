@@ -1,4 +1,5 @@
 <script setup>
+import { androidApp } from '../android'
 import { computed,h,ref,reactive,watch,onMounted,onBeforeUnmount,inject } from 'vue'
 import { NButton,NTag,NTooltip,NDrawer,NDrawerContent } from 'naive-ui'
 import { RefreshOutline } from '@vicons/ionicons5'
@@ -8,7 +9,7 @@ import OperationsModal from './OperationsModal.vue'
 import { api,postJson,CODES } from '../api'
 import { isValidPlate } from '../plates'
 async function copyPlate(plate) {
- try { await navigator.clipboard.writeText(String(plate||'')); showBanner('ok','车牌号已复制') }
+ try { if(androidApp?.copyText)androidApp.copyText(String(plate||''));else await navigator.clipboard.writeText(String(plate||'')); showBanner('ok','车牌号已复制') }
  catch { showBanner('err','复制失败，请检查浏览器剪贴板权限') }
 }
 

@@ -6,7 +6,9 @@ Go 本地后端、内置 SQLite、Vue 3 / Naive UI 网页。原生控制窗口�
 
 ## 使用
 
-从仓库 Release 下载对应平台的 ZIP 并解压：Windows 运行 parking-ledger.exe，Linux 运行 ./parking-ledger，macOS 打开“科拓酒店停车台账助手.app”。默认访问 http://127.0.0.1:8721/。
+从仓库 Release 下载对应平台的安装包：Windows 推荐运行 `parking-ledger-windows-<架构>-setup.exe`，按当前用户安装，无需管理员权限。Linux/macOS 下载 ZIP 并解压，分别运行 ./parking-ledger 或“科拓酒店停车台账助手.app”。默认访问 http://127.0.0.1:8721/。Windows 仍保留便携 ZIP。
+
+安卓独立版包名 `life.atour.kthelper`，内置同一套 Go 后端、SQLite 和网页，使用手机系统 WebView；无需连接电脑。支持 Android 8.0 以上 ARM64 手机及 x86_64/Waydroid。安装、签名与本机构建见 [安卓说明](docs/ANDROID.md)。
 
 首次启动弹出配置对话框；配置科拓账号、停车场、抵扣券与登记人后解锁台账和表单。飞书连接、字段对应、平台地址、超时和库存提醒也可在网页设置。端口默认 8721，修改控制窗口输入框后点重启服务保存并生效。
 
@@ -25,6 +27,8 @@ Windows 最小化到托盘。Linux 使用系统 GTK 3，可用的 AppIndicator/X
 | macOS | ~/Library/Application Support/ParkingLedger |
 
 settings.json 保存网页设置和端口；config.json 为兼容的基础配置；data/ledger.sqlite 为主台账；data/backups 与 data/logs 分别保存备份和日志。更新程序保留这些目录。首次启动会生成默认配置，configs/config.example.json 仅提供无凭证示例。
+
+Windows 安装程序和卸载程序只管理程序文件、快捷方式及当前用户的安装登记；卸载保留台账、设置和备份。控制窗口的“自动更新”默认不勾选，仅 Windows 安装版可启用；启用后启动及每 6 小时检查最新正式版，校验安装包后等待当前抵扣保存并执行升级。也可手动检查及更新。Linux/macOS 和 Windows 便携版提供手动下载入口。更新信息来自公开仓库附件，无需配置 Token。
 
 ```sh
 ./parking-ledger --data-dir /path/to/config-root
@@ -48,14 +52,19 @@ settings.json 保存网页设置和端口；config.json 为兼容的基础配置
 ```text
 cmd/parking-ledger/    Go 程序入口
 cmd/build/             跨平台构建、许可证及发行包
+cmd/build-android/     安卓 JNI、系统 WebView 壳及签名 APK 构建
 internal/app/          后端业务、SQLite、飞书和原生控制窗口，含 Go 测试
+internal/release/      版本比较、更新清单及第三方许可收集
+mobile/                安卓 Go 绑定入口
+android/app/src/       原生 Java Activity、WebView、手动更新及资源
+packaging/windows/    当前用户 NSIS 安装/卸载脚本
 frontend/              Vue / Naive UI 前端与 Go 静态资源嵌入
   src/                 页面与组件
   shared/              前后端共用的车牌规则
   tests/               前端测试
   dist/                构建产物（不提交）
 configs/               无凭证的配置示例
-scripts/               前端许可证生成脚本
+scripts/               前端许可证和安卓构建工具准备脚本
 licenses/              构建所需的第三方许可证原文
 docs/                  分表说明、发行说明
 dist/                  跨平台发行包（不提交）
@@ -80,10 +89,12 @@ npm run build
 node scripts/frontend-notices.mjs
 go test -race ./...
 go vet ./...
-go run ./cmd/build -version 1.2.1
+# 安装有 C 编译器时，额外验证安卓使用的 SQLite 驱动：
+CGO_ENABLED=1 go test -race -tags sqlite_cgo ./internal/app
+go run ./cmd/build -version 1.2.1 -windows-installer
 ```
 
-先构建前端再执行 Go 检查，Go embed 会嵌入生成的 frontend/dist/。CGO_ENABLED=0 交叉编译，不需要 MinGW 或目标系统 SDK。输出六组 Windows / Linux / macOS、amd64 / arm64 程序、ZIP 与 dist/SHA256SUMS；指定单目标可用 -targets windows/amd64。
+先构建前端再执行 Go 检查，Go embed 会嵌入生成的 frontend/dist/。桌面程序使用 CGO_ENABLED=0 交叉编译，不需要 MinGW 或目标系统 SDK。输出六组 Windows / Linux / macOS、amd64 / arm64 程序、ZIP 与 dist/SHA256SUMS；指定单目标可用 -targets windows/amd64。`-windows-installer` 需要 NSIS 3，并额外生成两个 Windows 安装包和 `update.json`。安卓使用独立构建命令及 NDK，详见安卓说明。
 
 Linux 图形版依赖系统 glibc/libdl 与 GTK 3，托盘桥接库可选；目前不提供 musl/Alpine 版本。Windows/macOS 构建仍需真机验收，发行包未做代码签名/公证。
 
@@ -91,9 +102,10 @@ Linux 图形版依赖系统 glibc/libdl 与 GTK 3，托盘桥接库可选；目�
 
 .cnb.yml 使用 [CNB 云原生构建](https://docs.cnb.cool/zh/build/intro.html)：
 
-- push / pull_request / 手动触发：前端测试与构建、Go 竞态测试、go vet、Linux 构建检查。
-- 推送 v* 标签：重新检查、交叉编译六个平台，创建 Release，上传 ZIP 与 SHA256SUMS。
-- 使用流水线临时仓库凭证，不在代码中存储发布 Token；附件仅按 dist/*.zip 与 dist/SHA256SUMS 白名单上传。
+- push / pull_request / 手动触发：前端测试与构建、Go 竞态测试、go vet、安卓 unsigned 编译、Linux 构建及 Windows 安装程序检查。
+- 推送 v* 标签：重新检查，构建六组桌面程序和两个 Windows 安装包，创建 Release，上传 ZIP、安装程序、更新清单及校验文件。
+- 安卓 CI 只验证编译；正式 APK 使用本机私钥签名后上传，并合并同版本更新清单。私钥不进入仓库或 CI。
+- 使用流水线临时仓库凭证，不在代码中存储发布 Token；附件采用明确白名单，业务配置与数据不参与打包。
 
 ```sh
 git tag -a v1.2.1 -m "Release v1.2.1"

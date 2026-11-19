@@ -6,6 +6,7 @@ import RegisterForm from './components/RegisterForm.vue'
 import RecordsPanel from './components/RecordsPanel.vue'
 import SettingsModal from './components/SettingsModal.vue'
 import { api } from './api'
+import { androidApp } from './android'
 
 const config = reactive({ title: '科拓酒店停车台账助手', staff: [], labels: {}, configured: false })
 const status = reactive({ pending: 0, unresolved: 0, syncing: false, feishuEnabled: false, feishuSync: null })
@@ -71,6 +72,7 @@ onBeforeUnmount(() => { mobileQuery.removeEventListener('change', onBreakpoint);
     <n-modal :show="requiresSetup" preset="dialog" type="warning" title="请先完成首次配置"
       content="请先配置科拓账号、停车场、抵扣券及登记人。完成配置前，台账和登记功能暂不可用。"
       positive-text="立即配置" :closable="false" :mask-closable="false" :close-on-esc="false"
+      :negative-text="androidApp ? '应用菜单' : undefined" @negative-click="androidApp?.showMenu()"
       @positive-click="settingsVisible=true" />
     <main :class="{'setup-locked':!canUseApp}" :inert="canUseApp?undefined:''" :aria-disabled="!canUseApp">
       <RecordsPanel ref="recordsRef" :mobile="mobile" v-model:show="ledgerVisible" :staff-name="staffName" @changed="onDone" :label-success="config.labels.success || '成功'" />

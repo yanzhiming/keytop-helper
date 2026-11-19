@@ -3,18 +3,17 @@ package main
 
 import (
 	"archive/zip"
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
 	"strings"
+
+	"cnb.cool/yanzhiming/keytop-helper/internal/release"
 )
 
 type target struct{ os, arch string }
@@ -28,6 +27,7 @@ func main() {
 func run() error {
 	version := flag.String("version", "dev", "release version")
 	targets := flag.String("targets", "windows/amd64,windows/arm64,linux/amd64,linux/arm64,darwin/amd64,darwin/arm64", "comma-separated GOOS/GOARCH")
+	installers := flag.Bool("windows-installer", false, "build Windows installers using NSIS")
 	skipTests := flag.Bool("skip-tests", false, "skip host tests (only after separate verification)")
 	flag.Parse()
 	if strings.ContainsAny(*version, " '\"\n\r/\\") {
@@ -57,11 +57,23 @@ func run() error {
 	if e := os.MkdirAll(dist, 0755); e != nil {
 		return e
 	}
-	notices, e := licenses()
+	notices, e := release.Notices()
 	if e != nil {
 		return e
 	}
 	var sums strings.Builder
+	manifest := release.Manifest{Schema: 1, Version: strings.TrimPrefix(*version, "v")}
+	addAsset := func(t target, kind, file string) error {
+		data, e := os.ReadFile(file)
+		if e != nil {
+			return e
+		}
+		digest := sha256.Sum256(data)
+		hash := hex.EncodeToString(digest[:])
+		fmt.Fprintf(&sums, "%s  %s\n", hash, filepath.Base(file))
+		manifest.Files = append(manifest.Files, release.Asset{OS: t.os, Arch: t.arch, Kind: kind, Name: filepath.Base(file), SHA256: hash, Size: int64(len(data))})
+		return nil
+	}
 	for _, t := range parsed {
 		name := "parking-ledger-" + t.os + "-" + t.arch
 		dir := filepath.Join(dist, name)
@@ -109,13 +121,47 @@ func run() error {
 		if e != nil {
 			return e
 		}
-		digest := sha256.Sum256(data)
-		fmt.Fprintf(&sums, "%s  %s\n", hex.EncodeToString(digest[:]), filepath.Base(archive))
+		if e = addAsset(t, "portable", archive); e != nil {
+			return e
+		}
+		if *installers && t.os == "windows" {
+			setup := filepath.Join(dist, release.FileName(t.os, t.arch, "installer"))
+			licenseData, err := os.ReadFile("licenses/nsis.txt")
+			if err != nil {
+				return err
+			}
+			if err = os.WriteFile(filepath.Join(dir, "NSIS-LICENSE.txt"), licenseData, 0644); err != nil {
+				return err
+			}
+			source, _ := filepath.Abs(dir)
+			output, _ := filepath.Abs(setup)
+			script, _ := filepath.Abs("packaging/windows/installer.nsi")
+			cmd := exec.Command("makensis", "-V2", "-DAPP_VERSION="+*version, "-DAPP_VERSION_QUAD="+bundleVersion(*version)+".0", "-DARCH="+t.arch, "-DSOURCE_DIR="+source, "-DOUTPUT_FILE="+output, script)
+			cmd.Stdout = os.Stdout
+			cmd.Stderr = os.Stderr
+			if e = cmd.Run(); e != nil {
+				return fmt.Errorf("NSIS installer build: %w", e)
+			}
+			if e = addAsset(t, "installer", setup); e != nil {
+				return e
+			}
+		}
 		stat, e := os.Stat(filepath.Join(dir, binary))
 		if e != nil {
 			return e
 		}
 		fmt.Printf("  程序 %.2f MiB；ZIP %.2f MiB\n", float64(stat.Size())/1048576, float64(len(data))/1048576)
+	}
+	if *installers {
+		data, e := json.MarshalIndent(manifest, "", "  ")
+		if e != nil {
+			return e
+		}
+		if e = os.WriteFile(filepath.Join(dist, "update.json"), append(data, '\n'), 0644); e != nil {
+			return e
+		}
+		digest := sha256.Sum256(append(data, '\n'))
+		fmt.Fprintf(&sums, "%s  update.json\n", hex.EncodeToString(digest[:]))
 	}
 	return os.WriteFile(filepath.Join(dist, "SHA256SUMS"), []byte(sums.String()), 0644)
 }
@@ -167,78 +213,6 @@ func zipFiles(file, dir string, names []string) (err error) {
 	}
 	return nil
 }
-func licenses() ([]byte, error) {
-	// Tests/builds download only the packages they use. The full module graph
-	// below also contains test/tool dependencies, whose source (and license)
-	// may be absent from a fresh module cache.
-	download := exec.Command("go", "mod", "download", "all")
-	download.Stdout = os.Stdout
-	download.Stderr = os.Stderr
-	if e := download.Run(); e != nil {
-		return nil, fmt.Errorf("download modules for license collection: %w", e)
-	}
-	cmd := exec.Command("go", "list", "-m", "-json", "all")
-	data, e := cmd.Output()
-	if e != nil {
-		return nil, e
-	}
-	dec := json.NewDecoder(bytes.NewReader(data))
-	type module struct {
-		Path, Version, Dir string
-		Main               bool
-	}
-	mods := []module{}
-	for {
-		var m module
-		e = dec.Decode(&m)
-		if e == io.EOF {
-			break
-		}
-		if e != nil {
-			return nil, e
-		}
-		if !m.Main {
-			mods = append(mods, m)
-		}
-	}
-	sort.Slice(mods, func(i, j int) bool { return mods[i].Path < mods[j].Path })
-	var out bytes.Buffer
-	out.WriteString("Parking Ledger — Go / SQLite release\nGo runtime license: https://go.dev/LICENSE\nVue/Naive UI and frontend notices follow below.\n\n")
-	goRoot, e := exec.Command("go", "env", "GOROOT").Output()
-	if e != nil {
-		return nil, e
-	}
-	b, e := os.ReadFile(filepath.Join(strings.TrimSpace(string(goRoot)), "LICENSE"))
-	if e != nil {
-		return nil, e
-	}
-	out.Write(b)
-	for _, m := range mods {
-		if m.Dir == "" {
-			return nil, fmt.Errorf("module source unavailable for license collection: %s %s", m.Path, m.Version)
-		}
-		fmt.Fprintf(&out, "\n\n=== %s %s ===\n", m.Path, m.Version)
-		found := false
-		for _, name := range []string{"LICENSE", "LICENSE.txt", "LICENSE-MIT", "LICENSE-MIT.txt", "COPYING", "COPYRIGHT", "LICENSE-BSD", "LICENSE-APACHE", "LICENSE-3RD-PARTY.md"} {
-			b, e := os.ReadFile(filepath.Join(m.Dir, name))
-			if e == nil {
-				out.Write(b)
-				out.WriteByte('\n')
-				found = true
-			}
-		}
-		if !found {
-			return nil, fmt.Errorf("missing license for %s", m.Path)
-		}
-	}
-	if b, e := os.ReadFile("frontend-notices.txt"); e == nil {
-		out.WriteString("\n\n=== Embedded frontend ===\n")
-		out.Write(b)
-	} else {
-		return nil, fmt.Errorf("frontend-notices.txt: %w", e)
-	}
-	return out.Bytes(), nil
-}
 
 func bundleVersion(version string) string {
 	core := strings.Split(strings.TrimPrefix(version, "v"), "-")[0]
@@ -265,10 +239,12 @@ const usage = `# 科拓酒店停车台账助手（Go 原生控制窗口版）
 
 程序内含网页和 SQLite，部署无需安装 Node.js、Go 或数据库。Windows 用 Win32；Linux 动态调用系统 GTK 3；macOS 用系统 AppKit。前端仍由浏览器访问，无内置浏览器内核。
 
-Windows：双击 parking-ledger.exe。Linux：运行 ./parking-ledger（glibc 桌面环境，需系统 GTK 3）。macOS：双击 科拓酒店停车台账助手.app。Windows/macOS 尚需真机验收，当前未做代码签名/公证。
+Windows：推荐使用对应架构的 -setup.exe 当前用户安装程序，无需管理员权限；也可解压便携 ZIP 后双击 parking-ledger.exe。Linux：运行 ./parking-ledger（glibc 桌面环境，需系统 GTK 3）。macOS：双击 科拓酒店停车台账助手.app。Windows/macOS 尚需真机验收，当前未做代码签名/公证。
 
-控制窗口仅有顶部最小化、端口输入框、底部重启服务/退出以及开机自启复选框。首次默认端口 8721，以后显示已保存值；改端口后点重启服务。重启等待在途抵扣保存，窗口保持打开。端口被占用时提示，不杀其他程序。
+控制窗口按服务状态和端口、软件更新、重启服务/退出、开机自启及作者版本排列。首次默认端口 8721，以后显示已保存值；改端口后点重启服务。重启等待在途抵扣保存，窗口保持打开。端口被占用时提示，不杀其他程序。
 Windows 最小化到托盘，点击图标恢复。Linux 优先使用系统 AppIndicator 或 XEmbed 托盘；缺少桥接库、托盘宿主或桌面不支持时最小化到任务栏。macOS 最小化到菜单栏状态图标；禁用托盘时最小化到 Dock。托盘宿主消失时，Linux/Windows 会恢复任务栏入口。
+
+Windows 安装版可勾选自动更新，默认关闭；也可手动检查及安装。更新读取公开仓库的最新正式版，校验安装包后等待当前抵扣保存再升级，保留原数据目录。其他系统和便携版手动下载。Windows 卸载保留配置、台账和备份。
 
 其他设置全部在网页“设置”：登记人、科拓账号/密码、停车场编号、抵扣券、接口地址/超时/库存提醒、飞书连接和字段对应、页面标题。
 飞书台账在启动及每分钟更新，刷新按钮主动读取云端；按登记日期倒序，历史记录不设保留期限。分页仅控制每页显示数量，不裁剪存储或导出。

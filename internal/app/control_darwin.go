@@ -54,7 +54,7 @@ func runControl(c Control) error {
 		return e
 	}
 	window := objc.ID(windowClass).Send(sel("alloc"))
-	window = window.Send(sel("initWithContentRect:styleMask:backing:defer:"), rect(0, 0, 420, 350), uint64(1|4), uint64(2), false)
+	window = window.Send(sel("initWithContentRect:styleMask:backing:defer:"), rect(0, 0, 440, 490), uint64(1|4), uint64(2), false)
 	if window == 0 {
 		return fmt.Errorf("NSWindow initialization failed")
 	}
@@ -75,18 +75,28 @@ func runControl(c Control) error {
 		content.Send(sel("addSubview:"), v)
 		return v
 	}
-	status := field("", 24, 293, 372, 24, false)
-	address := field("", 24, 264, 372, 24, false)
+	box := func(title string, x, y, w, h float64) {
+		v := objc.ID(objc.GetClass("NSBox")).Send(sel("alloc"))
+		v = v.Send(sel("initWithFrame:"), rect(x, y, w, h))
+		v.Send(sel("setTitle:"), str(title))
+		content.Send(sel("addSubview:"), v)
+	}
+	box("服务信息", 20, 290, 400, 178)
+	status := field("", 36, 420, 368, 24, false)
+	address := field("", 36, 390, 368, 24, false)
 	address.Send(sel("setSelectable:"), true)
-	field("端口", 24, 222, 48, 24, false)
-	port := field(strconv.Itoa(c.Service.snapshot().Port), 76, 219, 85, 27, true)
-	field("修改后点重启服务生效", 174, 222, 225, 24, false)
-	detail := field("", 24, 147, 372, 55, false)
-	field(authorInfo, 24, 39, 372, 24, false)
-	field(versionInfo(), 24, 14, 372, 24, false)
+	field("服务端口", 36, 348, 120, 24, false)
+	port := field(strconv.Itoa(c.Service.snapshot().Port), 298, 345, 104, 27, true)
+	field("修改端口后，点击下方重启服务生效", 36, 309, 368, 20, false)
+	box("软件更新", 20, 176, 400, 100)
+	updateText := field(c.Updater.snapshot().Message, 36, 234, 368, 24, false)
+	detail := field(controlDetail(c.Service.snapshot()), 24, 120, 392, 42, false)
+	field(authorInfo, 142, 34, 274, 20, false).Send(sel("setAlignment:"), uint64(2))
+	field(versionInfo(), 142, 10, 274, 20, false).Send(sel("setAlignment:"), uint64(2))
+
 	detail.Send(sel("setLineBreakMode:"), uint64(0))
 	detail.Send(sel("setUsesSingleLineMode:"), false)
-	var auto, restart, exit, statusItem objc.ID
+	var auto, restart, exit, statusItem, autoUpdate, checkUpdate objc.ID
 	show := func() {
 		window.Send(sel("deminiaturize:"), objc.ID(0))
 		window.Send(sel("makeKeyAndOrderFront:"), objc.ID(0))
@@ -104,6 +114,12 @@ func runControl(c Control) error {
 		{Cmd: sel("restartService:"), Fn: func(objc.ID, objc.SEL, objc.ID) {
 			value := objc.Send[string](port.Send(sel("stringValue")), sel("UTF8String"))
 			if e := c.restart(value); e != nil {
+				errorText(e)
+			}
+		}},
+		{Cmd: sel("checkUpdate:"), Fn: func(objc.ID, objc.SEL, objc.ID) { c.Updater.action() }},
+		{Cmd: sel("toggleAutoUpdate:"), Fn: func(objc.ID, objc.SEL, objc.ID) {
+			if e := c.Updater.setAutomatic(autoUpdate.Send(sel("state")) == 1); e != nil {
 				errorText(e)
 			}
 		}},
@@ -152,9 +168,11 @@ func runControl(c Control) error {
 		content.Send(sel("addSubview:"), v)
 		return v
 	}
-	restart = button("重启服务", "restartService:", 22, 107, 180, 34, false)
-	exit = button("退出", "quitApplication:", 216, 107, 180, 34, false)
-	auto = button("开机自启", "toggleAutostart:", 24, 69, 200, 28, true)
+	autoUpdate = button("自动更新", "toggleAutoUpdate:", 34, 188, 160, 28, true)
+	checkUpdate = button("检查更新", "checkUpdate:", 296, 186, 110, 32, false)
+	restart = button("重启服务", "restartService:", 22, 68, 192, 36, false)
+	exit = button("退出", "quitApplication:", 226, 68, 192, 36, false)
+	auto = button("开机自启", "toggleAutostart:", 24, 17, 112, 28, true)
 	if !c.NoTray {
 		bar := objc.ID(objc.GetClass("NSStatusBar")).Send(sel("systemStatusBar"))
 		statusItem = bar.Send(sel("statusItemWithLength:"), float64(-1))
@@ -185,11 +203,21 @@ func runControl(c Control) error {
 	lastPort := c.Service.snapshot().Port
 	refresh := func() {
 		state := c.Service.snapshot()
+		update := c.Updater.snapshot()
+		updateText.Send(sel("setStringValue:"), str(update.Message))
+		checkUpdate.Send(sel("setTitle:"), str(updateButton(update)))
+		checkUpdate.Send(sel("setEnabled:"), !update.Busy)
+		autoUpdate.Send(sel("setEnabled:"), update.CanInstall)
+		autoCheck := 0
+		if update.Auto {
+			autoCheck = 1
+		}
+		autoUpdate.Send(sel("setState:"), autoCheck)
 		if state.State != last.State {
 			status.Send(sel("setStringValue:"), str(state.State))
 		}
 		if state.Detail != last.Detail {
-			detail.Send(sel("setStringValue:"), str(state.Detail))
+			detail.Send(sel("setStringValue:"), str(controlDetail(state)))
 		}
 		if state.URL != last.URL {
 			address.Send(sel("setStringValue:"), str(state.URL))

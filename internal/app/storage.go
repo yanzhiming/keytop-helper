@@ -11,8 +11,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	_ "modernc.org/sqlite"
 )
 
 var recordFields = []string{"time", "roomNo", "plate", "staff", "couponName", "money", "duration", "status", "remark", "feishuState", "recordId", "localId"}
