@@ -106,3 +106,45 @@ v*:
               - dist/*.apk
               - dist/update.json
               - dist/SHA256SUMS
+
+# The download website deploys independently of application verification/release.
+# main is explicit, so retain the original PR checks and manual verification too.
+main:
+  push:
+    - *pipeline
+    - &download_site
+      name: deploy-download-site
+      runner:
+        cpus: 2
+      docker:
+        image: node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
+        volumes:
+          - /root/.npm:copy-on-write
+      lock:
+        key: edgeone-keytop-helper-production
+        cancel-in-progress: true
+      stages:
+        - name: download-site-install
+          script: npm --prefix download-site ci --cache /root/.npm
+        - name: download-site-test-and-build
+          script: |
+            set -eu
+            npm --prefix download-site test
+            npm --prefix download-site run build
+            test -s download-site/dist/index.html
+            test -s download-site/dist/package.json
+            test -s download-site/dist/edgeone.json
+            test -s download-site/dist/edge-functions/api/releases.js
+        - name: deploy-to-edgeone
+          # Same shared secret reference as the supplied Flatpak-Website example.
+          imports: https://cnb.cool/FlatpakCN/EO-Token/-/blob/21db62e044e663ead92fd2d825648a38bbe9dd8e/Flatpak-Website.yml
+          image: tencentcom/deploy-eopages:latest@sha256:f490b0e1aa9b8f95430054dceb6bbc36c772efc9e749d774c9425b85c1e2d5af
+          script: |
+            set -eu
+            : "${EO_SECRET:?Missing shared EdgeOne deploy token EO_SECRET}"
+            edgeone pages deploy ./download-site/dist -n keytop-helper -t "$EO_SECRET" -e production
+          retry: 1
+  pull_request: *verify
+  web_trigger:
+    - *pipeline
+    - *download_site
