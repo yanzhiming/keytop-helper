@@ -39,6 +39,8 @@ func openURL(target string) error {
 }
 func showError(string) {}
 
+func showExistingControl(string) bool { return false }
+
 func autostartPath() (string, error) {
 	home, e := os.UserHomeDir()
 	if e != nil {

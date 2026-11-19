@@ -131,7 +131,7 @@ Function LaunchApp
 FunctionEnd
 Function .onInstSuccess
  ${If} $IsUpdate == "1"
-  Exec '"$INSTDIR\parking-ledger.exe" --data-dir "$DataRoot" --no-browser --start-minimized'
+  Exec '"$INSTDIR\parking-ledger.exe" --data-dir "$DataRoot" --no-browser'
  ${EndIf}
 FunctionEnd
 

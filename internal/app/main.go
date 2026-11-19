@@ -72,6 +72,9 @@ func run() error {
 	}
 	release, e := lockRoot(root)
 	if e != nil {
+		if showExistingControl(root) {
+			return nil
+		}
 		return fmt.Errorf("该数据目录已有实例运行，或无法锁定：%w", e)
 	}
 	defer release()

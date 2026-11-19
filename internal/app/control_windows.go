@@ -4,10 +4,58 @@ package app
 
 import (
 	"fmt"
-	"golang.org/x/sys/windows"
+	"hash/fnv"
 	"strconv"
+	"time"
 	"unsafe"
+
+	"golang.org/x/sys/windows"
 )
+
+const controlWindowClass = "ParkingLedgerControlWindow"
+
+// rootToken tags a control window with its data directory so a second launch
+// can find and reveal the right instance instead of erroring on the lock.
+func rootToken(root string) uintptr {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(root))
+	return uintptr(h.Sum32())
+}
+
+func showExistingControl(root string) bool {
+	want, found := rootToken(root), false
+	cb := windows.NewCallback(func(hwnd uintptr, _ uintptr) uintptr {
+		var buf [64]uint16
+		n, _, _ := user32.NewProc("GetClassNameW").Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), 64)
+		if n == 0 || windows.UTF16ToString(buf[:n]) != controlWindowClass {
+			return 1
+		}
+		if v, _, _ := user32.NewProc("GetPropW").Call(hwnd, uintptr(unsafe.Pointer(utf16("KeytopRoot")))); v == want {
+			_, _, _ = user32.NewProc("PostMessageW").Call(hwnd, 0x8003, 0, 0)
+			_, _, _ = user32.NewProc("SetForegroundWindow").Call(hwnd)
+			found = true
+			return 0
+		}
+		return 1
+	})
+	_, _, _ = user32.NewProc("EnumWindows").Call(cb, 0)
+	return found
+}
+
+// stateColor maps service states to COLORREF (0x00BBGGRR) values matching the
+// web palette: green running, amber transitioning, red failed, grey stopped.
+func stateColor(state string) uintptr {
+	switch state {
+	case "服务运行中":
+		return 0x0058A018
+	case "正在重启…", "正在退出…":
+		return 0x0020A0F0
+	case "启动失败", "服务异常":
+		return 0x005030D0
+	default:
+		return 0x00808080
+	}
+}
 
 func runControl(c Control) error {
 	call := func(name string, args ...uintptr) uintptr { v, _, _ := user32.NewProc(name).Call(args...); return v }
@@ -59,11 +107,25 @@ func runControl(c Control) error {
 			return false
 		}
 		data.Window = hwnd
-		v, _, _ := shellNotify.Call(0, uintptr(unsafe.Pointer(&data)))
-		if v != 0 {
+		// Clear any stale icon left by a crashed instance before re-adding.
+		_, _, _ = shellNotify.Call(2, uintptr(unsafe.Pointer(&data)))
+		if v, _, _ := shellNotify.Call(0, uintptr(unsafe.Pointer(&data))); v != 0 {
 			_, _, _ = shellNotify.Call(4, uintptr(unsafe.Pointer(&data)))
+			c.Service.logger.Print("tray icon added (GUID)")
+			return true
 		}
-		return v != 0
+		// NIF_GUID registration fails when the GUID is already bound to a
+		// different exe path (e.g. a test build beside the installed copy);
+		// fall back to a plain uID icon so the tray still appears.
+		data.Flags &^= 0x20
+		_, _, _ = shellNotify.Call(2, uintptr(unsafe.Pointer(&data)))
+		if v, _, _ := shellNotify.Call(0, uintptr(unsafe.Pointer(&data))); v != 0 {
+			_, _, _ = shellNotify.Call(4, uintptr(unsafe.Pointer(&data)))
+			c.Service.logger.Print("tray icon added (uID fallback)")
+			return true
+		}
+		c.Service.logger.Printf("tray icon add failed: %v", windows.GetLastError())
+		return false
 	}
 	trayHint := func() {
 		if hinted {
@@ -105,6 +167,9 @@ func runControl(c Control) error {
 		}
 		call("SendMessageW", auto, 0xf1, checked, 0)
 	}
+	gdi := windows.NewLazySystemDLL("gdi32.dll")
+	statusColor := uintptr(0x00808080)
+	restartPending, restartDone, lastDetailText := false, "", ""
 	last := ServiceState{}
 	lastPort := 0
 	refresh := func() {
@@ -128,10 +193,23 @@ func runControl(c Control) error {
 		}
 		call("SendMessageW", autoUpdate, 0xf1, updateChecked, 0)
 		if state.State != last.State {
+			statusColor = stateColor(state.State)
 			setText(statusLabel, state.State)
+			call("InvalidateRect", statusLabel, 0, 1)
 		}
-		if state.Detail != last.Detail {
-			setText(detailLabel, controlDetail(state))
+		if restartPending && !state.Busy {
+			restartPending = false
+			if state.State == "服务运行中" {
+				restartDone = time.Now().Format("15:04:05")
+			}
+		}
+		detail := controlDetail(state)
+		if restartDone != "" && !state.Busy && state.Detail == "" {
+			detail = "服务已于 " + restartDone + " 重启完成"
+		}
+		if detail != lastDetailText {
+			setText(detailLabel, detail)
+			lastDetailText = detail
 		}
 		if state.URL != last.URL {
 			setText(addressLabel, state.URL)
@@ -149,9 +227,19 @@ func runControl(c Control) error {
 		last = state
 		setAuto()
 	}
+	doRestart := func() {
+		if e := c.restart(text(port)); e != nil {
+			setText(detailLabel, e.Error())
+			lastDetailText = e.Error()
+			return
+		}
+		restartDone, restartPending = "", true
+		setText(detailLabel, "正在重启服务…")
+		lastDetailText = "正在重启服务…"
+		call("EnableWindow", restart, 0)
+	}
 	menu := func() {
 		h := call("CreatePopupMenu")
-		defer call("DestroyMenu", h)
 		for _, item := range []struct {
 			id    uintptr
 			label string
@@ -162,6 +250,10 @@ func runControl(c Control) error {
 		call("GetCursorPos", uintptr(unsafe.Pointer(&p)))
 		call("SetForegroundWindow", hwnd)
 		selected := call("TrackPopupMenu", h, 0x102, uintptr(p.X), uintptr(p.Y), 0, hwnd, 0)
+		// Destroy the menu and flush the message queue before running the
+		// action; show()/openURL() change the foreground window, and a still
+		// live menu handle would linger on screen after the focus switch.
+		call("DestroyMenu", h)
 		call("PostMessageW", hwnd, 0, 0, 0)
 		switch selected {
 		case 1:
@@ -169,10 +261,7 @@ func runControl(c Control) error {
 		case 2:
 			go openURL(c.Service.snapshot().URL)
 		case 3:
-			if e := c.restart(text(port)); e != nil {
-				setText(detailLabel, e.Error())
-				show()
-			}
+			doRestart()
 		case 4:
 			c.Exit()
 		}
@@ -183,9 +272,7 @@ func runControl(c Control) error {
 		case 0x111:
 			switch wparam & 0xffff {
 			case 11:
-				if e := c.restart(text(port)); e != nil {
-					setText(detailLabel, e.Error())
-				}
+				doRestart()
 			case 12:
 				c.Exit()
 			case 13:
@@ -205,12 +292,35 @@ func runControl(c Control) error {
 				go openURL(c.Service.snapshot().URL)
 			}
 			return 0
+		case 0x138: // WM_CTLCOLORSTATIC: static labels and group boxes
+			_, _, _ = gdi.NewProc("SetBkColor").Call(wparam, 0x00FFFFFF)
+			switch lparam {
+			case statusLabel:
+				_, _, _ = gdi.NewProc("SetTextColor").Call(wparam, statusColor)
+			case addressLabel:
+				_, _, _ = gdi.NewProc("SetTextColor").Call(wparam, 0x00F08020)
+			default:
+				_, _, _ = gdi.NewProc("SetTextColor").Call(wparam, 0x00000000)
+			}
+			return call("GetSysColorBrush", 5)
+		case 0x20:
+			if wparam == addressLabel {
+				call("SetCursor", call("LoadCursorW", 0, 32649))
+				return 1
+			}
+		case 0x8003:
+			show()
+			return 0
 		case 0x113:
 			refresh()
 			return 0
 		case 0x112:
-			if wparam&0xfff0 == 0xf060 {
+			switch wparam & 0xfff0 {
+			case 0xf060:
 				c.Exit()
+				return 0
+			case 0xf020:
+				minimize()
 				return 0
 			}
 		case 0x10:
@@ -251,7 +361,7 @@ func runControl(c Control) error {
 		}
 		return call("DefWindowProcW", window, uintptr(message), wparam, lparam)
 	})
-	name := utf16("ParkingLedgerControlWindow")
+	name := utf16(controlWindowClass)
 	wc := windowClass{Proc: proc, Instance: uintptr(instance), Name: name, Icon: icon, SmallIcon: smallIcon, Cursor: call("LoadCursorW", 0, 32512), Background: 6}
 	wc.Size = uint32(unsafe.Sizeof(wc))
 	if call("RegisterClassExW", uintptr(unsafe.Pointer(&wc))) == 0 {
@@ -273,18 +383,37 @@ func runControl(c Control) error {
 	if hwnd == 0 {
 		return fmt.Errorf("CreateWindowExW failed")
 	}
+	// Match the title bar to the white client area on Windows 11; older
+	// versions ignore these attributes and keep the default caption.
+	dwm := windows.NewLazySystemDLL("dwmapi.dll")
+	if p := dwm.NewProc("DwmSetWindowAttribute"); p.Find() == nil {
+		white, black := uint32(0x00FFFFFF), uint32(0x00000000)
+		_, _, _ = p.Call(hwnd, 35, uintptr(unsafe.Pointer(&white)), 4)
+		_, _, _ = p.Call(hwnd, 36, uintptr(unsafe.Pointer(&black)), 4)
+		_, _, _ = p.Call(hwnd, 34, uintptr(unsafe.Pointer(&white)), 4)
+	}
+	_, _, _ = user32.NewProc("SetPropW").Call(hwnd, uintptr(unsafe.Pointer(utf16("KeytopRoot"))), rootToken(c.Root))
 	// Removing SC_CLOSE keeps the native X visible but greyed out; the app
 	// exits through the in-window button or the tray menu.
 	if menu := call("GetSystemMenu", hwnd, 0); menu != 0 {
 		call("DeleteMenu", menu, 0xf060, 0)
 	}
-	gdi := windows.NewLazySystemDLL("gdi32.dll")
 	// The stock GUI font renders Chinese as an old bitmap face; prefer the
 	// modern UI font with a graceful fallback to the stock object.
-	font, _, _ := gdi.NewProc("CreateFontW").Call(uintptr(-int(dpi)*9/72), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, uintptr(unsafe.Pointer(utf16("Microsoft YaHei UI"))))
-	if font == 0 {
-		font, _, _ = gdi.NewProc("GetStockObject").Call(17)
+	fontWith := func(pt int, underline bool) uintptr {
+		u := uintptr(0)
+		if underline {
+			u = 1
+		}
+		f, _, _ := gdi.NewProc("CreateFontW").Call(uintptr(-int(dpi)*pt/72), 0, 0, 0, 400, 0, u, 0, 1, 0, 0, 5, 0, uintptr(unsafe.Pointer(utf16("Microsoft YaHei UI"))))
+		if f == 0 {
+			f, _, _ = gdi.NewProc("GetStockObject").Call(17)
+		}
+		return f
 	}
+	font := fontWith(9, false)
+	portFont := fontWith(12, false)
+	linkFont := fontWith(9, true)
 	create := func(class, label string, id uintptr, x, y, w, h int, style uintptr) uintptr {
 		v := call("CreateWindowExW", 0, uintptr(unsafe.Pointer(utf16(class))), uintptr(unsafe.Pointer(utf16(label))), 0x50000000|style, scale(x), scale(y), scale(w), scale(h), hwnd, id, uintptr(instance), 0)
 		call("SendMessageW", v, 0x30, font, 1)
@@ -296,6 +425,8 @@ func runControl(c Control) error {
 	create("STATIC", "服务端口", 0, 36, 109, 100, 24, 0)
 	port = create("EDIT", "", 15, 296, 103, 104, 28, 0x10000|0x800000|0x2000|0x80)
 	call("SendMessageW", port, 0xc5, 5, 0)
+	call("SendMessageW", port, 0x30, portFont, 1)
+	call("SendMessageW", addressLabel, 0x30, linkFont, 1)
 	create("STATIC", "修改端口后，点击下方重启服务生效", 0, 36, 145, 364, 22, 0)
 	create("BUTTON", "软件更新", 0, 20, 190, 396, 102, 7)
 	updateText = create("STATIC", "", 0, 36, 213, 364, 24, 0)

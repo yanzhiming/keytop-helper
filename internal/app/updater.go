@@ -236,6 +236,9 @@ func (u *Updater) run(ctx context.Context, automatic, install bool) {
 	}
 	// The installer must retain its staged executable while the parent exits.
 	file = ""
+	// Let the "installing" message stay on screen briefly so the user sees the
+	// app is restarting into the installer rather than silently vanishing.
+	time.Sleep(1200 * time.Millisecond)
 	u.exit()
 }
 func (u *Updater) download(ctx context.Context, m release.Manifest, asset release.Asset) (string, error) {

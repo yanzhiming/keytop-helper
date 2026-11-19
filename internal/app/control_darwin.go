@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"structs"
+	"time"
 
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
@@ -24,6 +25,10 @@ type cocoaRect struct {
 	Origin cocoaPoint
 	Size   cocoaSize
 }
+type cocoaRange struct {
+	_              structs.HostLayout
+	Location, Length uint64
+}
 
 func rect(x, y, w, h float64) cocoaRect {
 	return cocoaRect{Origin: cocoaPoint{X: x, Y: y}, Size: cocoaSize{Width: w, Height: h}}
@@ -38,6 +43,33 @@ func runControl(c Control) error {
 		return objc.ID(objc.GetClass("NSString")).Send(sel("stringWithUTF8String:"), v)
 	}
 	newObj := func(class string) objc.ID { return objc.ID(objc.GetClass(class)).Send(sel("new")) }
+	srgb := func(r, g, b float64) objc.ID {
+		return objc.ID(objc.GetClass("NSColor")).Send(sel("colorWithSRGBRed:green:blue:alpha:"), r, g, b, float64(1))
+	}
+	// statusColor mirrors the web palette: green running, amber transitioning,
+	// red failed, grey stopped.
+	statusColor := func(state string) objc.ID {
+		switch state {
+		case "服务运行中":
+			return srgb(0.094, 0.627, 0.345)
+		case "正在重启…", "正在退出…":
+			return srgb(0.941, 0.627, 0.125)
+		case "启动失败", "服务异常":
+			return srgb(0.816, 0.188, 0.314)
+		default:
+			return srgb(0.5, 0.5, 0.5)
+		}
+	}
+	// linkAttr renders the service URL blue, underlined and clickable; the
+	// NSLink attribute gives NSTextField the pointing-hand cursor on hover.
+	linkAttr := func(text string) objc.ID {
+		a := objc.ID(objc.GetClass("NSMutableAttributedString")).Send(sel("alloc")).Send(sel("initWithString:"), str(text))
+		r := cocoaRange{Location: 0, Length: uint64(len(text))}
+		a.Send(sel("addAttribute:value:range:"), str("NSColor"), srgb(0.125, 0.502, 0.941), r)
+		a.Send(sel("addAttribute:value:range:"), str("NSUnderlineStyle"), objc.ID(objc.GetClass("NSNumber")).Send(sel("numberWithInt:"), 1), r)
+		a.Send(sel("addAttribute:value:range:"), str("NSLink"), str(text), r)
+		return a
+	}
 	pool := newObj("NSAutoreleasePool")
 	defer pool.Send(sel("drain"))
 	app := objc.ID(objc.GetClass("NSApplication")).Send(sel("sharedApplication"))
@@ -99,6 +131,7 @@ func runControl(c Control) error {
 	detail.Send(sel("setLineBreakMode:"), uint64(0))
 	detail.Send(sel("setUsesSingleLineMode:"), false)
 	var auto, restart, exit, statusItem, autoUpdate, checkUpdate objc.ID
+	restartPending, restartDone, lastDetailText := false, "", ""
 	show := func() {
 		window.Send(sel("deminiaturize:"), objc.ID(0))
 		window.Send(sel("makeKeyAndOrderFront:"), objc.ID(0))
@@ -117,7 +150,12 @@ func runControl(c Control) error {
 			value := objc.Send[string](port.Send(sel("stringValue")), sel("UTF8String"))
 			if e := c.restart(value); e != nil {
 				errorText(e)
+				return
 			}
+			restartDone, restartPending = "", true
+			detail.Send(sel("setStringValue:"), str("正在重启服务…"))
+			lastDetailText = "正在重启服务…"
+			restart.Send(sel("setEnabled:"), false)
 		}},
 		{Cmd: sel("checkUpdate:"), Fn: func(objc.ID, objc.SEL, objc.ID) { c.Updater.action() }},
 		{Cmd: sel("toggleAutoUpdate:"), Fn: func(objc.ID, objc.SEL, objc.ID) {
@@ -224,12 +262,24 @@ func runControl(c Control) error {
 		autoUpdate.Send(sel("setState:"), autoCheck)
 		if state.State != last.State {
 			status.Send(sel("setStringValue:"), str(state.State))
+			status.Send(sel("setTextColor:"), statusColor(state.State))
 		}
-		if state.Detail != last.Detail {
-			detail.Send(sel("setStringValue:"), str(controlDetail(state)))
+		if restartPending && !state.Busy {
+			restartPending = false
+			if state.State == "服务运行中" {
+				restartDone = time.Now().Format("15:04:05")
+			}
+		}
+		detailText := controlDetail(state)
+		if restartDone != "" && !state.Busy && state.Detail == "" {
+			detailText = "服务已于 " + restartDone + " 重启完成"
+		}
+		if detailText != lastDetailText {
+			detail.Send(sel("setStringValue:"), str(detailText))
+			lastDetailText = detailText
 		}
 		if state.URL != last.URL {
-			address.Send(sel("setStringValue:"), str(state.URL))
+			address.Send(sel("setAttributedStringValue:"), linkAttr(state.URL))
 		}
 		if state.Port != lastPort {
 			port.Send(sel("setStringValue:"), str(strconv.Itoa(state.Port)))

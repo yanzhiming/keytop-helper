@@ -65,13 +65,30 @@ v*:
       stages:
         - *frontend
         - *checks
-        - *android
         - name: cross-platform-release-build
           script: |
             set -eu
             apt-get update
             apt-get install -y --no-install-recommends nsis
             go run ./cmd/build -skip-tests -version "${CNB_BRANCH#v}" -windows-installer
+            (cd dist && sha256sum -c SHA256SUMS)
+        # Signed APKs need the desktop manifest first, so this runs after the
+        # release build and merges all ten packages into update.json/SHA256SUMS.
+        - name: android-signed-build
+          imports: https://cnb.cool/yanzhiming/keytop-helper-key/-/blob/main/android-signing.yml
+          script: |
+            set -eu
+            apt-get update
+            apt-get install -y --no-install-recommends default-jdk-headless unzip curl ca-certificates
+            export ANDROID_HOME=/root/.cache/keytop-android-sdk
+            export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724"
+            scripts/android-sdk.sh
+            keydir="$(mktemp -d)"
+            trap 'rm -rf "$keydir"' EXIT
+            umask 077
+            printf '%s' "$KEYTOP_ANDROID_KEYSTORE_B64" | base64 -d > "$keydir/release.jks"
+            printf '%s' "$KEYTOP_ANDROID_KEYSTORE_PASSWORD" > "$keydir/release.password"
+            go run ./cmd/build-android -version "${CNB_BRANCH#v}" -keystore "$keydir/release.jks" -password-file "$keydir/release.password" -merge-manifest
             (cd dist && sha256sum -c SHA256SUMS)
         - name: publish-release
           type: git:release
@@ -86,5 +103,6 @@ v*:
             attachments:
               - dist/*.zip
               - dist/*-setup.exe
+              - dist/*.apk
               - dist/update.json
               - dist/SHA256SUMS

@@ -8,6 +8,7 @@ import (
 	"os"
 	"reflect"
 	"strconv"
+	"time"
 
 	"github.com/ebitengine/purego"
 )
@@ -229,10 +230,17 @@ func runControl(c Control) error {
 	}
 	connect := func(widget uintptr, event string, fn any) { g.Connect(widget, event, purego.NewCallback(fn), 0, 0, 0) }
 	connect(window, "delete-event", func(uintptr, uintptr, uintptr) int32 { return 1 })
+	restartPending, restartDone, lastDetail := false, "", ""
 	connect(restart, "clicked", func(uintptr, uintptr) {
 		if e := c.restart(g.EntryGet(port)); e != nil {
 			g.LabelText(detail, e.Error())
+			lastDetail = e.Error()
+			return
 		}
+		restartDone, restartPending = "", true
+		g.LabelText(detail, "正在重启服务…")
+		lastDetail = "正在重启服务…"
+		g.WidgetSensitive(restart, 0)
 	})
 	connect(exit, "clicked", func(uintptr, uintptr) { c.Exit() })
 	connect(checkUpdate, "clicked", func(uintptr, uintptr) { c.Updater.action() })
@@ -261,7 +269,7 @@ func runControl(c Control) error {
 			updating = false
 		}
 	})
-	lastState, lastURL, lastDetail := "", "", ""
+	lastState, lastURL := "", ""
 	lastBusy := false
 	lastPort := c.Service.snapshot().Port
 	refresh := func() {
@@ -275,14 +283,24 @@ func runControl(c Control) error {
 		g.CheckSet(autoUpdate, boolInt(update.Auto))
 		syncingUpdateCheck = false
 		if state.State != lastState {
-			g.LabelMarkup(status, "<b>"+html.EscapeString(state.State)+"</b>")
+			g.LabelMarkup(status, statusMarkup(state.State))
 			lastState = state.State
 		}
 		if state.URL != lastURL {
 			g.LabelMarkup(address, `<a href="`+html.EscapeString(state.URL)+`">`+html.EscapeString(state.URL)+`</a>`)
 			lastURL = state.URL
 		}
-		if message := controlDetail(state); message != lastDetail {
+		if restartPending && !state.Busy {
+			restartPending = false
+			if state.State == "服务运行中" {
+				restartDone = time.Now().Format("15:04:05")
+			}
+		}
+		message := controlDetail(state)
+		if restartDone != "" && !state.Busy && state.Detail == "" {
+			message = "服务已于 " + restartDone + " 重启完成"
+		}
+		if message != lastDetail {
 			g.LabelText(detail, message)
 			g.WidgetTooltip(detail, message)
 			lastDetail = message
@@ -347,4 +365,19 @@ func boolInt(v bool) int32 {
 		return 1
 	}
 	return 0
+}
+
+// statusMarkup colors the service state to match the web palette: green
+// running, amber transitioning, red failed, grey stopped.
+func statusMarkup(state string) string {
+	color := "#808080"
+	switch state {
+	case "服务运行中":
+		color = "#18a058"
+	case "正在重启…", "正在退出…":
+		color = "#f0a020"
+	case "启动失败", "服务异常":
+		color = "#d03050"
+	}
+	return `<span foreground="` + color + `"><b>` + html.EscapeString(state) + `</b></span>`
 }
