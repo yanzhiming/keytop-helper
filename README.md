@@ -92,7 +92,7 @@ go test -race ./...
 go vet ./...
 # 安装有 C 编译器时，额外验证安卓使用的 SQLite 驱动：
 CGO_ENABLED=1 go test -race -tags sqlite_cgo ./internal/app
-go run ./cmd/build -version 1.2.1 -windows-installer
+go run ./cmd/build -version 1.2.2 -windows-installer
 ```
 
 先构建前端再执行 Go 检查，Go embed 会嵌入生成的 frontend/dist/。桌面程序使用 CGO_ENABLED=0 交叉编译，不需要 MinGW 或目标系统 SDK。输出六组 Windows / Linux / macOS、amd64 / arm64 程序、ZIP 与 dist/SHA256SUMS；指定单目标可用 -targets windows/amd64。`-windows-installer` 需要 NSIS 3，并额外生成两个 Windows 安装包和 `update.json`。安卓使用独立构建命令及 NDK，详见安卓说明。
@@ -109,8 +109,8 @@ Linux 图形版首次启动会登记当前用户的应用菜单入口，以便 W
 - 使用流水线临时仓库凭证，不在代码中存储发布 Token；附件采用明确白名单，业务配置与数据不参与打包。
 
 ```sh
-git tag -a v1.2.1 -m "Release v1.2.1"
-git push origin v1.2.1
+git tag -a v1.2.2 -m "Release v1.2.2"
+git push origin v1.2.2
 ```
 
 标签发版前先确认对应提交的检查通过。发行说明见 docs/RELEASE_NOTES.md。

@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"cnb.cool/yanzhiming/keytop-helper/internal/release"
@@ -152,6 +153,7 @@ func run() error {
 			output, _ := filepath.Abs(setup)
 			script, _ := filepath.Abs("packaging/windows/installer.nsi")
 			cmd := exec.Command("makensis", "-V2", "-DAPP_VERSION="+*version, "-DAPP_VERSION_QUAD="+bundleVersion(*version)+".0", "-DARCH="+t.arch, "-DSOURCE_DIR="+source, "-DOUTPUT_FILE="+output, script)
+			cmd.Env = makensisEnv()
 			cmd.Stdout = os.Stdout
 			cmd.Stderr = os.Stderr
 			if e = cmd.Run(); e != nil {
@@ -189,6 +191,22 @@ func buildEnv(t target) []string {
 		out = append(out, v)
 	}
 	return append(out, "GOOS="+t.os, "GOARCH="+t.arch, "CGO_ENABLED=0")
+}
+
+// makensisEnv 强制 Linux 上的 makensis 使用 UTF-8 locale：
+// NSIS 3.08 在 C/POSIX locale 下读取非 ASCII 文件名（使用说明.md）会段错误。
+func makensisEnv() []string {
+	if runtime.GOOS != "linux" {
+		return nil
+	}
+	out := []string{}
+	for _, v := range os.Environ() {
+		if strings.HasPrefix(v, "LC_ALL=") || strings.HasPrefix(v, "LANG=") {
+			continue
+		}
+		out = append(out, v)
+	}
+	return append(out, "LC_ALL=C.UTF-8", "LANG=C.UTF-8")
 }
 func zipFiles(file, dir string, names []string) (err error) {
 	f, e := os.Create(file)
