@@ -22,13 +22,13 @@ const editMode=ref('plate'),editCode=ref('')
 const editedVehicle=computed(()=>editMode.value==='noplate'?editCode.value.trim().toUpperCase():editPlate.value)
 function recordMode(row){return row.mode||(String(row.remark||'').includes('无牌车')||/^WPC/i.test(row.plate||'')?'noplate':'plate')}
 const editing=ref(null),editPlate=ref(''),editRoom=ref(''),reason=ref(''),saving=ref(false),audits=ref([]),auditLoading=ref(false)
+const canEditPlate=computed(()=>editing.value?.canEditPlate===true)
+const vehicleLockHint=computed(()=>editing.value?.outcome==='UNKNOWN'?'请先核实抵扣结果，再处理车牌异常':editing.value?.outcome==='PROCESSING'?'正在处理的记录暂不可修正':'正常成功记录的车牌已锁定，可修改房间号与修正原因')
 const verification=ref(null),verificationReason=ref('')
-const pageActive=ref(true),pulling=ref(false),feishuEnabled=ref(false),lastPull=ref(null)
+const pulling=ref(false),feishuEnabled=ref(false),lastPull=ref(null)
 let reloadTimer
 const cloudTime=computed(()=>lastPull.value?.at?new Date(lastPull.value.at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):'')
-function onWindowBlur(){pageActive.value=false}
-function onWindowFocus(){pageActive.value=!document.hidden;load()}
-function onVisibilityChange(){pageActive.value=!document.hidden && document.hasFocus()}
+function onWindowFocus(){load()}
 let loadSeq=0,searchTimer
 const statusOptions=[{label:'成功',value:'success'},{label:'失败',value:'failed'},{label:'待核实',value:'unknown'}]
 const syncOptions=[{label:'已同步',value:'SYNCED'},{label:'待补写',value:'PENDING'},{label:'仅本地',value:'DISABLED'}]
@@ -69,7 +69,7 @@ async function openDetail(row){
 }
 async function saveEdit(){
   const row=editing.value;if(!row || saving.value)return
-  const plateChanged=editedVehicle.value.trim()!==row.plate||editMode.value!==recordMode(row)
+  const plateChanged=canEditPlate.value&&(editedVehicle.value.trim()!==row.plate||editMode.value!==recordMode(row))
   if(plateChanged && editMode.value==='noplate'&&(!editedVehicle.value||editedVehicle.value.length>20)){showBanner('err',CODES.INVALID_CODE);return}
   if(plateChanged && editMode.value==='plate'&&!isValidPlate(editPlate.value)){showBanner('err',CODES.INVALID_PLATE);return}
   if(plateChanged && !reason.value.trim()){showBanner('err','修改车牌需填写修正原因');return}
@@ -99,15 +99,11 @@ defineExpose({reload:load,openOperations})
 onMounted(()=>{
   load()
   reloadTimer=setInterval(()=>{if(!document.hidden&&!loading.value&&!editing.value)load()},15000)
-  window.addEventListener('blur',onWindowBlur)
   window.addEventListener('focus',onWindowFocus)
-  document.addEventListener('visibilitychange',onVisibilityChange)
 })
 onBeforeUnmount(()=>{
   loadSeq++;clearTimeout(searchTimer);clearInterval(reloadTimer)
-  window.removeEventListener('blur',onWindowBlur)
   window.removeEventListener('focus',onWindowFocus)
-  document.removeEventListener('visibilitychange',onVisibilityChange)
 })
 </script>
 
@@ -117,8 +113,8 @@ onBeforeUnmount(()=>{
     @update:show="emit('update:show', $event)">
     <component :is="mobile ? NDrawerContent : 'div'" class="records-shell-content"
       v-bind="mobile ? { title: '停车台账', closable: true, bodyContentStyle: { height: '100%', padding: '0', overflow: 'hidden' } } : {}">
-  <n-card class="rec-card" :class="{ 'ledger-private': !mobile, 'ledger-inactive': !pageActive }" :bordered="false"
-    :tabindex="mobile ? undefined : 0" aria-label="停车台账，鼠标移入或键盘聚焦显示内容">
+  <n-card class="rec-card" :class="{ 'ledger-private': !mobile }" :bordered="false"
+    aria-label="停车台账，仅鼠标悬浮时显示敏感信息">
     <n-flex justify="space-between" align="center" :wrap="false" class="records-toolbar">
       <n-tabs :value="scope" type="line" size="small" @update:value="setScope"><n-tab name="today">今日</n-tab><n-tab name="all">全部</n-tab><n-tab name="anomalies">异常</n-tab></n-tabs>
       <n-button size="small" :loading="loading||pulling" aria-label="刷新台账" @click="refresh"><template #icon><n-icon><RefreshOutline /></n-icon></template>刷新</n-button>
@@ -158,12 +154,13 @@ onBeforeUnmount(()=>{
         <n-descriptions-item label="抵扣结果">{{ editing.status }} · {{ editing.duration||'未返回时长' }}</n-descriptions-item><n-descriptions-item label="券数量">{{ editing.couponAmount==null?'历史记录未记录张数':editing.couponAmount+' 张' }}</n-descriptions-item>
       </n-descriptions>
       <n-alert v-if="editing.issues?.length" type="warning" style="margin-top:12px">{{ editing.issues.map(issue=>issue.message).join('；') }}
-        <div v-for="issue in editing.issues.filter(i=>i.suggestion)" :key="issue.code"><n-button size="small" @click="editPlate=issue.suggestion">使用建议值 {{ issue.suggestion }}</n-button></div>
+        <div v-for="issue in editing.issues.filter(i=>i.suggestion)" :key="issue.code"><n-button size="small" :disabled="saving||!canEditPlate" @click="editPlate=issue.suggestion">使用建议值 {{ issue.suggestion }}</n-button></div>
       </n-alert>
       <n-tabs type="line" default-value="edit">
         <n-tab-pane name="edit" tab="修正信息">
           <n-form :show-feedback="false" label-placement="top">
-            <n-form-item label="车牌号 / 无牌车编码"><PlateInput v-model="editPlate" v-model:code="editCode" v-model:mode="editMode" :disabled="saving||editing.outcome==='UNKNOWN'" :suggestions="false" :keyboard-z-index="3000" /></n-form-item>
+            <n-form-item label="车牌号 / 无牌车编码"><PlateInput v-model="editPlate" v-model:code="editCode" v-model:mode="editMode" :disabled="saving||!canEditPlate" :suggestions="false" :keyboard-z-index="3000" /></n-form-item>
+            <n-text v-if="!canEditPlate" depth="3" style="display:block;margin-bottom:12px">{{ vehicleLockHint }}</n-text>
             <n-form-item label="房间号（可留空）"><n-input v-model:value="editRoom" :disabled="saving" :maxlength="20" :input-props="{'aria-label':'修正房间号'}" /></n-form-item>
             <n-form-item label="修正原因（修改车牌必填）"><n-input v-model:value="reason" :disabled="saving" :maxlength="200" placeholder="例如：历史导入时车牌混入多余文字" :input-props="{'aria-label':'修正原因'}" /></n-form-item>
           </n-form>

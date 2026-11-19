@@ -188,6 +188,8 @@ func inspectRecord(r Record) []M {
 	noPlate := noPlateRecord(r)
 	if strings.TrimSpace(plate) == "" {
 		issues = append(issues, M{"code": "MISSING_PLATE", "message": "缺少车牌或无牌车编码"})
+	} else if noPlate && len([]rune(plate)) > 20 {
+		issues = append(issues, M{"code": "INVALID_CODE", "message": "无牌车编码长度异常"})
 	} else if !noPlate && !validPlate(normalizePlate(plate)) {
 		candidates := map[string]bool{}
 		for _, p := range loosePlatePatterns {
@@ -336,4 +338,18 @@ func summary(records []Record, label string) M {
 	}
 	result["byStaff"] = rows
 	return result
+}
+
+// Successful, valid registrations keep their vehicle identity. Missing or
+// malformed plates can still be corrected; other anomalies do not unlock it.
+func canEditVehicle(r Record, successLabel string) bool {
+	if contains([]string{"PROCESSING", "UNKNOWN"}, s(r["outcome"])) {
+		return false
+	}
+	for _, issue := range inspectRecord(r) {
+		if contains([]string{"MISSING_PLATE", "INVALID_PLATE", "INVALID_CODE"}, s(issue["code"])) {
+			return true
+		}
+	}
+	return s(r["outcome"]) != "SUCCESS" && s(r["status"]) != successLabel
 }

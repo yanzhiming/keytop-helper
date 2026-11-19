@@ -87,7 +87,7 @@ func (a *App) handler() http.Handler {
 			static.ServeHTTP(w, r)
 			return
 		}
-		postPaths := []string{"/api/feishu/test", "/api/redeem/preview", "/api/backup", "/api/redeem", "/api/record/room", "/api/record/edit", "/api/record/verify", "/api/feishu/pull", "/api/sync"}
+		postPaths := []string{"/api/settings/backup", "/api/settings/restore", "/api/feishu/test", "/api/redeem/preview", "/api/backup", "/api/redeem", "/api/record/room", "/api/record/edit", "/api/record/verify", "/api/feishu/pull", "/api/sync"}
 		p := r.URL.Path
 		isPost := contains(postPaths, p) || p == "/api/settings" && r.Method == "POST"
 		if isPost && r.Method != "POST" || !isPost && r.Method != "GET" {
@@ -114,6 +114,13 @@ func (a *App) handler() http.Handler {
 		status := 200
 		if result["code"] == "NOT_FOUND" {
 			status = 404
+		}
+		if backup, ok := result["__settingsBackup"].([]byte); ok {
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.Header().Set("Content-Disposition", `attachment; filename="keytop-settings-`+day()+`.plbackup"`)
+			w.Header().Set("Cache-Control", "no-store")
+			_, _ = w.Write(backup)
+			return
 		}
 		if csv, ok := result["__csv"].(string); ok {
 			w.Header().Set("Content-Type", "text/csv; charset=utf-8")
@@ -147,6 +154,10 @@ func (a *App) route(r *http.Request, in M) (M, error) {
 	p := r.URL.Path
 	query := r.URL.Query()
 	switch p {
+	case "/api/settings/backup":
+		return a.downloadSettingsBackup(s(in["password"]))
+	case "/api/settings/restore":
+		return a.restoreSettingsBackup(s(in["backup"]), s(in["password"]))
 	case "/api/settings":
 		if r.Method == "GET" {
 			return ok(M{"staff": c.Staff, "title": c.UI.Title, "keytop": M{"baseUrl": c.Keytop.BaseURL, "couponId": c.Keytop.CouponID, "stcLotId": c.Keytop.LotID, "couponName": c.Keytop.CouponName, "timeoutSec": c.Keytop.TimeoutSec, "inventoryWarnBelow": c.Keytop.InventoryWarnBelow}, "username": c.Keytop.Username, "hasPassword": c.Keytop.Password != "", "configured": configured(c), "feishu": M{"enabled": cloud.Enabled(), "enabledFlag": c.Feishu.Enabled, "fieldMap": c.Feishu.FieldMap, "appId": c.Feishu.AppID, "hasSecret": c.Feishu.AppSecret != "", "appToken": c.Feishu.AppToken, "tableId": c.Feishu.TableID}}), nil
@@ -287,6 +298,9 @@ func (a *App) route(r *http.Request, in M) (M, error) {
 			if name != "" && !contains(staff, name) {
 				staff = append(staff, name)
 			}
+		}
+		for _, rec := range list[min((page-1)*size, len(list)):min(page*size, len(list))] {
+			rec["canEditPlate"] = canEditVehicle(rec, c.Labels["success"])
 		}
 		return ok(M{"page": page, "pages": pages, "total": len(list), "records": list[min((page-1)*size, len(list)):min(page*size, len(list))], "lastPull": a.pullState(), "pulling": a.pulling.Load(), "feishuEnabled": cloud.Enabled(), "pending": count, "summary": summary(list, c.Labels["success"]), "staff": staff}), nil
 	case "/api/sync/status":

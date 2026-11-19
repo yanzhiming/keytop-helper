@@ -1,6 +1,6 @@
 # 科拓酒店停车台账助手
 
-本次更新：飞书容量满时自动分表、容量与调用额度保护；台账车牌点击复制；项目按 cmd / internal / frontend / configs / docs 整理。
+本次更新：控制窗口显示版本；台账仅悬浮显示敏感信息，成功记录锁牌、异常车牌允许修正；设置加密备份及恢复；飞书容量满时自动分表、容量与调用额度保护；台账车牌点击复制；项目按 cmd / internal / frontend / configs / docs 整理。
 
 Go 后端、内置 SQLite、Vue / Naive UI 前端。部署无需安装 Node.js、Go 或数据库服务。
 

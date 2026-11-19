@@ -219,10 +219,7 @@ main { background:color-mix(in srgb, var(--ui-borderColor) 35%, var(--ui-cardCol
 /* Desktop privacy applies only to plate, room and staff values. */
 .ledger-sensitive { display:inline-flex; vertical-align:middle; }
 .ledger-private .ledger-sensitive { filter:blur(3px); transition:filter 0.2s ease; }
-.ledger-private:hover .ledger-sensitive,
-.ledger-private:focus-within .ledger-sensitive { filter:none; }
-.ledger-private.ledger-inactive .ledger-sensitive { filter:blur(3px); }
-.ledger-private:focus-visible { outline:2px solid var(--ui-primaryColor); outline-offset:-2px; }
+.ledger-private:hover .ledger-sensitive { filter:none; }
 
 @media(prefers-reduced-motion:reduce) { .ledger-private .ledger-sensitive { transition:none; } }
 

@@ -229,7 +229,7 @@ func TestFirstSetupRequiresAccountStaffLotAndCoupon(t *testing.T) {
 
 func TestDetailCorrectionSupportsPlateAndNoPlateWithoutRedeeming(t *testing.T) {
 	a, p, _ := fixture(t)
-	r := sample(M{"plate": "WPCOLD", "mode": "noplate", "entryKey": "old-entry", "remark": "无牌车"})
+	r := sample(M{"outcome": "FAILED", "status": "失败", "plate": "WPCOLD", "mode": "noplate", "entryKey": "old-entry", "remark": "无牌车"})
 	mustSave(t, a, r, false)
 	input := M{"localId": r["localId"], "actor": "tester", "reason": "核对编码", "mode": "noplate", "code": "wpcnew"}
 	result, e := a.edit(input, false)

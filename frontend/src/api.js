@@ -2,6 +2,7 @@ export const CODES = {
   NOT_CONFIGURED: '尚未初始化账号密码，请先完成配置',
   INVALID_ROOM: '请填写房间号',
   INVALID_STAFF: '请选择登记人',
+  PLATE_LOCKED: '正常成功记录的车牌不可修改，仅车牌异常时允许修正',
   INVALID_PLATE: '车牌号格式不正确，请检查省份简称与位数',
   INVALID_CODE: '请输入无牌车编码',
   IN_PROGRESS: '该车辆正在抵扣中，请勿重复提交',

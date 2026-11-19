@@ -585,6 +585,10 @@ func (a *App) edit(in M, verify bool) (M, error) {
 			if s(rec["outcome"]) == "UNKNOWN" {
 				return fail("VERIFICATION_REQUIRED"), nil
 			}
+			changed := plate != s(rec["plate"]) || noPlate != noPlateRecord(rec)
+			if changed && !canEditVehicle(rec, c.Labels["success"]) {
+				return fail("PLATE_LOCKED"), nil
+			}
 			patch["plate"] = plate
 			patch["mode"] = mode
 			if plate != s(rec["plate"]) || noPlate != noPlateRecord(rec) {

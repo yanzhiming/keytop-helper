@@ -136,7 +136,12 @@ func runControl(c Control) error {
 	g.WidgetTooltip(auto, "当前用户登录后自动启动")
 	author := g.LabelNew(authorInfo)
 	g.WidgetHAlign(author, 1)
-	g.BoxPackEnd(content, author, 0, 0, 0)
+	footer := g.BoxNew(1, 4)
+	g.BoxPackStart(footer, author, 0, 0, 0)
+	versionLabel := g.LabelNew(versionInfo())
+	g.WidgetHAlign(versionLabel, 1)
+	g.BoxPackStart(footer, versionLabel, 0, 0, 0)
+	g.BoxPackEnd(content, footer, 0, 0, 0)
 	g.BoxPackEnd(content, auto, 0, 0, 0)
 	g.BoxPackEnd(content, buttons, 0, 0, 0)
 	var tray uintptr

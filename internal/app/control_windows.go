@@ -208,7 +208,7 @@ func runControl(c Control) error {
 		return fmt.Errorf("RegisterClassExW failed")
 	}
 	defer call("UnregisterClassW", uintptr(unsafe.Pointer(name)), uintptr(instance))
-	width, height := scale(420), scale(345)
+	width, height := scale(420), scale(370)
 	x := (call("GetSystemMetrics", 0) - width) / 2
 	y := (call("GetSystemMetrics", 1) - height) / 2
 	hwnd = call("CreateWindowExW", 0x40000, uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(utf16("科拓酒店停车台账助手"))), 0x80000000|0x800000|0x80000|0x20000, x, y, width, height, 0, 0, uintptr(instance), 0)
@@ -235,6 +235,7 @@ func runControl(c Control) error {
 	create("BUTTON", "退出", 12, 212, 212, 176, 34, 0x10000)
 	auto = create("BUTTON", "开机自启", 13, 24, 260, 170, 26, 0x10000|3)
 	create("STATIC", authorInfo, 0, 24, 298, 366, 22, 0)
+	create("STATIC", versionInfo(), 0, 24, 321, 366, 22, 0)
 	refresh()
 	trayOK = addTray()
 	call("SetTimer", hwnd, 1, 250, 0)

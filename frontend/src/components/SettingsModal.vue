@@ -1,10 +1,12 @@
 <script setup>
 import { ref, reactive, watch } from 'vue'
 import { api, postJson, CODES } from '../api'
+import SettingsBackup from './SettingsBackup.vue'
 const props = defineProps({ show: Boolean })
 const emit = defineEmits(['update:show', 'saved'])
 const staffList=ref([]),staffNew=ref(''),username=ref(''),password=ref(''),title=ref('科拓酒店停车台账助手')
 const pwdPlaceholder=ref('密码'),secretPlaceholder=ref('App Secret'),link=ref(''),tab=ref('general')
+const backupBusy=ref(false)
 const saving=ref(false),testing=ref(false),msg=ref(''),msgKind=ref('info'),fsState=ref('')
 const keytop=reactive({baseUrl:'https://kos.keytop.cn',couponId:null,stcLotId:'',couponName:'停车抵扣券',timeoutSec:20,inventoryWarnBelow:10})
 const fs=reactive({enabled:true,appId:'',appSecret:'',appToken:'',tableId:''})
@@ -45,7 +47,7 @@ async function save(){
 <template>
   <n-modal :show="show" preset="card" title="设置" style="width:620px;max-width:94vw;max-height:90dvh"
     :content-style="{maxHeight:'65dvh',overflowY:'auto',padding:'8px 20px 20px'}" :bordered="false"
-    :mask-closable="!saving" :closable="!saving" @update:show="value=>emit('update:show',value)">
+    :mask-closable="!saving&&!backupBusy" :closable="!saving&&!backupBusy" :close-on-esc="!saving&&!backupBusy" @update:show="value=>emit('update:show',value)">
     <n-tabs v-model:value="tab" type="line" animated>
       <n-tab-pane name="general" tab="基本设置">
         <n-form label-placement="top" :show-feedback="false" class="settings-form">
@@ -93,8 +95,9 @@ async function save(){
           <n-text depth="3">按登记日期倒序显示；启动时和后台每分钟更新，刷新按钮也会读取飞书最新数据。历史记录不设保留期限。</n-text>
         </n-space>
       </n-tab-pane>
+      <n-tab-pane name="backup" tab="备份恢复"><SettingsBackup @busy="backupBusy=$event" @restored="openSettings();emit('saved')" /></n-tab-pane>
     </n-tabs>
     <n-alert v-if="msg" :type="msgKind" style="margin-top:12px">{{ msg }}</n-alert>
-    <template #footer><n-flex justify="end"><n-button :disabled="saving" @click="emit('update:show',false)">取消</n-button><n-button type="primary" :loading="saving" @click="save">保存</n-button></n-flex></template>
+    <template #footer><n-flex justify="end"><n-button :disabled="saving||backupBusy" @click="emit('update:show',false)">取消</n-button><n-button type="primary" :loading="saving" :disabled="backupBusy" @click="save">保存</n-button></n-flex></template>
   </n-modal>
 </template>
