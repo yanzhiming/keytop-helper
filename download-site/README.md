@@ -28,10 +28,9 @@ dist/
 
 CNB 读取仓库根目录的 `.cnb.yml`，不单独读取子目录中的 CI 文件。
 
-- 推送 `main`：独立执行 `deploy-download-site`，安装锁定的依赖、检查接口、构建下载页，然后发布到 EdgeOne `keytop-helper` 的 `production` 环境。
-- `main` 手动触发：同时运行原有应用检查和下载站发布，可用于重新部署。
-- Pull Request 和其他分支：保留原有应用检查，不发布生产站点，也不向 PR 注入 EdgeOne 密钥。
-- 应用标签发布流程不变。两个主分支流水线并行，下载站不等待 Go、Android 或 Windows 安装包构建。
+- 推送 `main`：只执行 `deploy-download-site`，安装锁定的依赖、检查版本接口、构建下载页，然后发布到 EdgeOne `keytop-helper` 的 `production` 环境。
+- `main` 手动触发：也只发布下载站，可用于重新部署。
+- 应用程序只在推送 `v*` 发版标签时执行测试、跨平台编译、安装包生成及 Release 上传；普通推送、PR 和其他分支不触发应用构建。
 - 连续推送时只保留最新的下载站发布流水线，防止较旧构建覆盖新版。
 
 部署阶段沿用用户指定示例的共享密钥引用：

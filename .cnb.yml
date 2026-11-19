@@ -1,117 +1,8 @@
 # CNB: https://docs.cnb.cool/zh/build/intro.html
-# Node is used only to compile/test the frontend. Released applications run Go only.
-$:
-  push: &verify
-    - &pipeline
-      name: verify
-      runner:
-        cpus: 4
-      docker:
-        image: golang:1.27-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea
-        volumes:
-          - /go/pkg/mod:copy-on-write
-          - /root/.cache/go-build:copy-on-write
-          - /root/.cache/keytop-android-sdk:copy-on-write
-      env:
-        GOTOOLCHAIN: local
-      stages:
-        - &frontend
-          name: frontend-test-and-build
-          image: node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
-          script: |
-            set -eu
-            npm --prefix frontend ci
-            npm run test:web
-            npm run build
-            node scripts/frontend-notices.mjs
-        - &checks
-          name: go-tests-and-vet
-          script: |
-            set -eu
-            go mod verify
-            go test -race -timeout 120s ./...
-            go vet ./...
-            CGO_ENABLED=1 go test -race -tags sqlite_cgo -timeout 120s ./internal/app
-        - &android
-          name: android-compile-check
-          script: |
-            set -eu
-            apt-get update
-            apt-get install -y --no-install-recommends default-jdk-headless unzip curl ca-certificates
-            export ANDROID_HOME=/root/.cache/keytop-android-sdk
-            export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724"
-            scripts/android-sdk.sh
-            go run ./cmd/build-android -version 0.0.0 -unsigned
-        - name: linux-build-smoke-check
-          script: |
-            set -eu
-            go run ./cmd/build -skip-tests -targets linux/amd64 -version dev
-            dist/parking-ledger-linux-amd64/parking-ledger --version
-            (cd dist && sha256sum -c SHA256SUMS)
-        - name: windows-installer-check
-          script: |
-            set -eu
-            apt-get update
-            apt-get install -y --no-install-recommends nsis
-            go run ./cmd/build -skip-tests -targets windows/amd64 -version dev -windows-installer
-            (cd dist && sha256sum -c SHA256SUMS)
-  pull_request: *verify
-  web_trigger: *verify
-
-v*:
-  tag_push:
-    - <<: *pipeline
-      name: release
-      stages:
-        - *frontend
-        - *checks
-        - name: cross-platform-release-build
-          script: |
-            set -eu
-            apt-get update
-            apt-get install -y --no-install-recommends nsis
-            go run ./cmd/build -skip-tests -version "${CNB_BRANCH#v}" -windows-installer
-            (cd dist && sha256sum -c SHA256SUMS)
-        # Signed APKs need the desktop manifest first, so this runs after the
-        # release build and merges all ten packages into update.json/SHA256SUMS.
-        - name: android-signed-build
-          imports: https://cnb.cool/yanzhiming/keytop-helper-key/-/blob/main/android-signing.yml
-          script: |
-            set -eu
-            apt-get update
-            apt-get install -y --no-install-recommends default-jdk-headless unzip curl ca-certificates
-            export ANDROID_HOME=/root/.cache/keytop-android-sdk
-            export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724"
-            scripts/android-sdk.sh
-            keydir="$(mktemp -d)"
-            trap 'rm -rf "$keydir"' EXIT
-            umask 077
-            printf '%s' "$KEYTOP_ANDROID_KEYSTORE_B64" | base64 -d > "$keydir/release.jks"
-            printf '%s' "$KEYTOP_ANDROID_KEYSTORE_PASSWORD" > "$keydir/release.password"
-            go run ./cmd/build-android -version "${CNB_BRANCH#v}" -keystore "$keydir/release.jks" -password-file "$keydir/release.password" -merge-manifest
-            (cd dist && sha256sum -c SHA256SUMS)
-        - name: publish-release
-          type: git:release
-          options:
-            overlying: true
-            title: 科拓酒店停车台账助手 ${CNB_BRANCH}
-            descriptionFromFile: docs/RELEASE_NOTES.md
-            latest: true
-        - name: upload-release-archives
-          image: cnbcool/attachments:latest@sha256:c959fe4db313ee35d801bfbb3d042b394c7dc80ed4b94e3cfca4685619f549e1
-          settings:
-            attachments:
-              - dist/*.zip
-              - dist/*-setup.exe
-              - dist/*.apk
-              - dist/update.json
-              - dist/SHA256SUMS
-
-# The download website deploys independently of application verification/release.
-# main is explicit, so retain the original PR checks and manual verification too.
+# Main pushes/manual runs publish only the download website.
+# Application tests, packaging and release run only for v* tag pushes.
 main:
   push:
-    - *pipeline
     - &download_site
       name: deploy-download-site
       runner:
@@ -144,7 +35,74 @@ main:
             : "${EO_SECRET:?Missing shared EdgeOne deploy token EO_SECRET}"
             edgeone pages deploy ./download-site/dist -n keytop-helper -t "$EO_SECRET" -e production
           retry: 1
-  pull_request: *verify
   web_trigger:
-    - *pipeline
     - *download_site
+
+v*:
+  tag_push:
+    - name: release
+      runner:
+        cpus: 4
+      docker:
+        image: golang:1.27-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea
+        volumes:
+          - /go/pkg/mod:copy-on-write
+          - /root/.cache/go-build:copy-on-write
+          - /root/.cache/keytop-android-sdk:copy-on-write
+      env:
+        GOTOOLCHAIN: local
+      stages:
+        - name: frontend-test-and-build
+          image: node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
+          script: |
+            set -eu
+            npm --prefix frontend ci
+            npm run test:web
+            npm run build
+            node scripts/frontend-notices.mjs
+        - name: go-tests-and-vet
+          script: |
+            set -eu
+            go mod verify
+            go test -race -timeout 120s ./...
+            go vet ./...
+            CGO_ENABLED=1 go test -race -tags sqlite_cgo -timeout 120s ./internal/app
+        - name: cross-platform-release-build
+          script: |
+            set -eu
+            apt-get update
+            apt-get install -y --no-install-recommends nsis
+            go run ./cmd/build -skip-tests -version "${CNB_BRANCH#v}" -windows-installer
+            (cd dist && sha256sum -c SHA256SUMS)
+        - name: android-signed-build
+          imports: https://cnb.cool/yanzhiming/keytop-helper-key/-/blob/main/android-signing.yml
+          script: |
+            set -eu
+            apt-get update
+            apt-get install -y --no-install-recommends default-jdk-headless unzip curl ca-certificates
+            export ANDROID_HOME=/root/.cache/keytop-android-sdk
+            export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724"
+            scripts/android-sdk.sh
+            keydir="$(mktemp -d)"
+            trap 'rm -rf "$keydir"' EXIT
+            umask 077
+            printf '%s' "$KEYTOP_ANDROID_KEYSTORE_B64" | base64 -d > "$keydir/release.jks"
+            printf '%s' "$KEYTOP_ANDROID_KEYSTORE_PASSWORD" > "$keydir/release.password"
+            go run ./cmd/build-android -version "${CNB_BRANCH#v}" -keystore "$keydir/release.jks" -password-file "$keydir/release.password" -merge-manifest
+            (cd dist && sha256sum -c SHA256SUMS)
+        - name: publish-release
+          type: git:release
+          options:
+            overlying: true
+            title: 科拓酒店停车台账助手 ${CNB_BRANCH}
+            descriptionFromFile: docs/RELEASE_NOTES.md
+            latest: true
+        - name: upload-release-archives
+          image: cnbcool/attachments:latest@sha256:c959fe4db313ee35d801bfbb3d042b394c7dc80ed4b94e3cfca4685619f549e1
+          settings:
+            attachments:
+              - dist/*.zip
+              - dist/*-setup.exe
+              - dist/*.apk
+              - dist/update.json
+              - dist/SHA256SUMS
