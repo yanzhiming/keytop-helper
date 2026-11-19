@@ -33,8 +33,11 @@ function onStaffChange(v) {
 </script>
 
 <template>
-  <header>
-    <h1>{{ title }}</h1>
+  <header :class="{'android-header':androidApp}">
+    <div class="app-brand">
+      <img class="app-logo" src="/app-icon.png" alt="" width="28" height="28" />
+      <h1 v-if="!androidApp">{{ title }}</h1>
+    </div>
     <div class="head-right">
       <n-button v-if="androidApp" size="small" quaternary circle aria-label="应用菜单" @click="androidApp.showMenu()">
         <template #icon><n-icon><EllipsisVertical /></n-icon></template>

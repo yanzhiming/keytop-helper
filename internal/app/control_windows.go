@@ -24,7 +24,10 @@ func runControl(c Control) error {
 		return e
 	}
 	var hwnd, statusLabel, addressLabel, detailLabel, port, restart, auto, autoUpdate, checkUpdate, updateText uintptr
-	icon := call("LoadIconW", 0, 32512)
+	icon := call("LoadIconW", uintptr(instance), 1)
+	if icon == 0 {
+		icon = call("LoadIconW", 0, 32512)
+	}
 	trayOK, hidden := false, false
 	data := notifyIcon{ID: 1, Flags: 1 | 2 | 4, Callback: 0x8001, Icon: icon, Version: 4}
 	data.Size = uint32(unsafe.Sizeof(data))

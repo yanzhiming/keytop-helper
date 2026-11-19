@@ -58,6 +58,7 @@ internal/release/      版本比较、更新清单及第三方许可收集
 mobile/                安卓 Go 绑定入口
 android/app/src/       原生 Java Activity、WebView、手动更新及资源
 packaging/windows/    当前用户 NSIS 安装/卸载脚本
+branding/             各平台共用的用户原图、ICO 与 ICNS 图标
 frontend/              Vue / Naive UI 前端与 Go 静态资源嵌入
   src/                 页面与组件
   shared/              前后端共用的车牌规则
@@ -96,7 +97,7 @@ go run ./cmd/build -version 1.2.1 -windows-installer
 
 先构建前端再执行 Go 检查，Go embed 会嵌入生成的 frontend/dist/。桌面程序使用 CGO_ENABLED=0 交叉编译，不需要 MinGW 或目标系统 SDK。输出六组 Windows / Linux / macOS、amd64 / arm64 程序、ZIP 与 dist/SHA256SUMS；指定单目标可用 -targets windows/amd64。`-windows-installer` 需要 NSIS 3，并额外生成两个 Windows 安装包和 `update.json`。安卓使用独立构建命令及 NDK，详见安卓说明。
 
-Linux 图形版依赖系统 glibc/libdl 与 GTK 3，托盘桥接库可选；目前不提供 musl/Alpine 版本。Windows/macOS 构建仍需真机验收，发行包未做代码签名/公证。
+Linux 图形版首次启动会登记当前用户的应用菜单入口，以便 Wayland 任务栏显示正确图标。图形版依赖系统 glibc/libdl 与 GTK 3，托盘桥接库可选；目前不提供 musl/Alpine 版本。Windows/macOS 构建仍需真机验收，发行包未做代码签名/公证。
 
 ## CNB CI 和发版
 

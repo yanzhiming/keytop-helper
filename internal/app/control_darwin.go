@@ -42,6 +42,14 @@ func runControl(c Control) error {
 	defer pool.Send(sel("drain"))
 	app := objc.ID(objc.GetClass("NSApplication")).Send(sel("sharedApplication"))
 	app.Send(sel("setActivationPolicy:"), 0)
+	var appIcon objc.ID
+	if file, err := brandIconFile(c.Root); err == nil {
+		appIcon = objc.ID(objc.GetClass("NSImage")).Send(sel("alloc")).Send(sel("initWithContentsOfFile:"), str(file))
+		if appIcon != 0 {
+			app.Send(sel("setApplicationIconImage:"), appIcon)
+			defer appIcon.Send(sel("release"))
+		}
+	}
 	trayAvailable := false
 	windowClass, e := objc.RegisterClass("ParkingLedgerNativeWindow", objc.GetClass("NSWindow"), nil, nil, []objc.MethodDef{{Cmd: sel("miniaturize:"), Fn: func(self objc.ID, cmd objc.SEL, sender objc.ID) {
 		if trayAvailable {
@@ -179,7 +187,14 @@ func runControl(c Control) error {
 		if statusItem != 0 {
 			b := statusItem.Send(sel("button"))
 			if b != 0 {
-				b.Send(sel("setTitle:"), str("停"))
+				if appIcon != 0 {
+					image := appIcon.Send(sel("copy"))
+					defer image.Send(sel("release"))
+					image.Send(sel("setSize:"), cocoaSize{Width: 18, Height: 18})
+					b.Send(sel("setImage:"), image)
+				} else {
+					b.Send(sel("setTitle:"), str("停"))
+				}
 				b.Send(sel("setToolTip:"), str("科拓酒店停车台账助手"))
 				b.Send(sel("setTarget:"), delegate)
 				b.Send(sel("setAction:"), sel("showControl:"))

@@ -84,6 +84,11 @@ func run() error {
 		flags := "-s -w -X cnb.cool/yanzhiming/keytop-helper/internal/app.version=" + *version
 		if t.os == "windows" {
 			binary += ".exe"
+			cleanup, err := windowsResources(t.arch, *version)
+			if err != nil {
+				return err
+			}
+			defer cleanup()
 			flags += " -H=windowsgui"
 		}
 		if t.os == "darwin" {
@@ -107,8 +112,18 @@ func run() error {
 			info := "科拓酒店停车台账助手.app/Contents/Info.plist"
 			entries[info] = []byte(strings.ReplaceAll(macInfo, "1.2.0", bundleVersion(*version)))
 			names = append(names, info)
+			icon := "科拓酒店停车台账助手.app/Contents/Resources/app.icns"
+			iconData, err := os.ReadFile("branding/app.icns")
+			if err != nil {
+				return err
+			}
+			entries[icon] = iconData
+			names = append(names, icon)
 		}
 		for file, b := range entries {
+			if e = os.MkdirAll(filepath.Dir(filepath.Join(dir, file)), 0755); e != nil {
+				return e
+			}
 			if e = os.WriteFile(filepath.Join(dir, file), b, 0644); e != nil {
 				return e
 			}
@@ -233,7 +248,7 @@ func bundleVersion(version string) string {
 	return core
 }
 
-const macInfo = `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleExecutable</key><string>parking-ledger</string><key>CFBundleIdentifier</key><string>cn.parking-ledger.desktop</string><key>CFBundleName</key><string>科拓酒店停车台账助手</string><key>CFBundleDisplayName</key><string>科拓酒店停车台账助手</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>1.2.0</string><key>CFBundleVersion</key><string>1.2.0</string><key>NSHighResolutionCapable</key><true/></dict></plist>`
+const macInfo = `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleExecutable</key><string>parking-ledger</string><key>CFBundleIdentifier</key><string>cn.parking-ledger.desktop</string><key>CFBundleName</key><string>科拓酒店停车台账助手</string><key>CFBundleDisplayName</key><string>科拓酒店停车台账助手</string><key>CFBundleIconFile</key><string>app.icns</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>1.2.0</string><key>CFBundleVersion</key><string>1.2.0</string><key>NSHighResolutionCapable</key><true/></dict></plist>`
 
 const usage = `# 科拓酒店停车台账助手（Go 原生控制窗口版）
 

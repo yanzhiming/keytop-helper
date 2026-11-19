@@ -4,6 +4,7 @@
 /credentials*
 /.parking-ledger.lock
 /data/
+/cache/
 /artifacts/
 *.sqlite*
 *.db
@@ -38,3 +39,6 @@
 *.keystore
 *.password
 /android/signing.properties
+
+# Generated Windows native icon/version resources
+/cmd/parking-ledger/*.syso

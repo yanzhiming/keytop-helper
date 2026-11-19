@@ -6,7 +6,7 @@ import "github.com/ebitengine/purego"
 
 // Optional system AppIndicator bridge for modern Wayland/X11 notification areas.
 // Without a working host, the window must remain reachable in the taskbar.
-func appIndicatorTray(g gtkAPI, restore, exit func()) (available func() bool, close func()) {
+func appIndicatorTray(g gtkAPI, iconFile string, restore, exit func()) (available func() bool, close func()) {
 	var handle uintptr
 	for _, name := range []string{"libayatana-appindicator3.so.1", "libappindicator3.so.1"} {
 		h, e := purego.Dlopen(name, purego.RTLD_NOW|purego.RTLD_GLOBAL)
@@ -61,7 +61,7 @@ func appIndicatorTray(g gtkAPI, restore, exit func()) (available func() bool, cl
 		g.Unref(bus)
 		return nil, nil
 	}
-	indicator := create("parking-ledger", "preferences-system", 0)
+	indicator := create("parking-ledger", iconFile, 0)
 	if indicator == 0 {
 		g.Unref(bus)
 		return nil, nil

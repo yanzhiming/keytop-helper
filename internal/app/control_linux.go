@@ -18,6 +18,8 @@ type gtkAPI struct {
 	InitCheck          func(uintptr, uintptr) int32                                    `c:"gtk_init_check"`
 	WindowNew          func(int32) uintptr                                             `c:"gtk_window_new"`
 	WindowSetTitle     func(uintptr, string)                                           `c:"gtk_window_set_title"`
+	WindowSetIconFile  func(uintptr, string, uintptr) int32                            `c:"gtk_window_set_icon_from_file"`
+	SetProgramName     func(string)                                                    `c:"g_set_prgname"`
 	WindowSetSize      func(uintptr, int32, int32)                                     `c:"gtk_window_set_default_size"`
 	WindowSetResizable func(uintptr, int32)                                            `c:"gtk_window_set_resizable"`
 	WindowSetPosition  func(uintptr, int32)                                            `c:"gtk_window_set_position"`
@@ -60,7 +62,7 @@ type gtkAPI struct {
 	WidgetSensitive    func(uintptr, int32)                                            `c:"gtk_widget_set_sensitive"`
 	WidgetHAlign       func(uintptr, int32)                                            `c:"gtk_widget_set_halign"`
 	WidgetTooltip      func(uintptr, string)                                           `c:"gtk_widget_set_tooltip_text"`
-	StatusNew          func(string) uintptr                                            `c:"gtk_status_icon_new_from_icon_name"`
+	StatusNew          func(string) uintptr                                            `c:"gtk_status_icon_new_from_file"`
 	StatusEmbedded     func(uintptr) int32                                             `c:"gtk_status_icon_is_embedded"`
 	StatusVisible      func(uintptr, int32)                                            `c:"gtk_status_icon_set_visible"`
 	StatusTooltip      func(uintptr, string)                                           `c:"gtk_status_icon_set_tooltip_text"`
@@ -95,10 +97,16 @@ func runControl(c Control) error {
 	if e != nil {
 		return e
 	}
+	g.SetProgramName("life.atour.kthelper")
 	if g.InitCheck(0, 0) == 0 {
 		return fmt.Errorf("没有可用的图形桌面；可使用 --no-ui 运行后台服务")
 	}
 	window := g.WindowNew(0)
+	iconFile, iconErr := brandIconFile(c.Root)
+	if iconErr == nil {
+		g.WindowSetIconFile(window, iconFile, 0)
+		installLinuxDesktopIcon(c.Exe, c.Root, iconFile)
+	}
 	g.WindowSetTitle(window, "科拓酒店停车台账助手")
 	g.WindowSetSize(window, 440, 500)
 	g.WindowSetResizable(window, 0)
@@ -195,9 +203,9 @@ func runControl(c Control) error {
 	var trayAvailable func() bool
 	var trayClose func()
 	if !c.NoTray {
-		trayAvailable, trayClose = appIndicatorTray(g, restore, c.Exit)
+		trayAvailable, trayClose = appIndicatorTray(g, iconFile, restore, c.Exit)
 		if trayAvailable == nil && os.Getenv("WAYLAND_DISPLAY") == "" && os.Getenv("XDG_SESSION_TYPE") != "wayland" {
-			tray = g.StatusNew("preferences-system")
+			tray = g.StatusNew(iconFile)
 			g.StatusTooltip(tray, "科拓酒店停车台账助手 · 点击打开控制窗口")
 			g.StatusVisible(tray, 1)
 			trayAvailable = func() bool { return g.StatusEmbedded(tray) != 0 }

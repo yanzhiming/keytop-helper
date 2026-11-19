@@ -26,6 +26,8 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "Siem <yan@zhiming.xyz>"
 Var IsUpdate
 Var DataRoot
 !define MUI_ABORTWARNING
+!define MUI_ICON "../../branding/app.ico"
+!define MUI_UNICON "../../branding/app.ico"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_DIRECTORY
