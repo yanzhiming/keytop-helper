@@ -25,7 +25,7 @@ node scripts/frontend-notices.mjs
 # 仅编译验证，不产生可安装的签名包：
 go run ./cmd/build-android -version 0.0.0 -unsigned
 # 正式安装包；密码通过文件传递，不出现在命令行：
-go run ./cmd/build-android -version 1.2.2 \
+go run ./cmd/build-android -version 1.2.3 \
   -keystore /private/path/android-release.jks \
   -password-file /private/path/android-release.password
 ```
@@ -36,7 +36,7 @@ go run ./cmd/build-android -version 1.2.2 \
 
 正式签名密钥由用户保存在本机私有目录，不提交 Git，不上传 CNB。请另外妥善备份密钥和密码；丢失后相同包名的新版无法覆盖安装。`.gitignore` 已排除签名文件。CI 只编译和检查 unsigned 包，不上传不可安装的 unsigned APK，也不会生成新的临时密钥冒充正式版。
 
-桌面标签发行完成后，在持有本机密钥的环境对同一提交和版本构建所有发行包：先执行 `go run ./cmd/build -version 1.2.2 -windows-installer`，再执行上面的安卓签名构建并添加 `-merge-manifest`。该选项将 APK 信息合并到 `dist/update.json` 并重建 `SHA256SUMS`；合并前要求桌面与安卓版本一致。
+桌面标签发行完成后，在持有本机密钥的环境对同一提交和版本构建所有发行包：先执行 `go run ./cmd/build -version 1.2.3 -windows-installer`，再执行上面的安卓签名构建并添加 `-merge-manifest`。该选项将 APK 信息合并到 `dist/update.json` 并重建 `SHA256SUMS`；合并前要求桌面与安卓版本一致。
 
 将正式 APK、合并后的 `update.json` 与 `SHA256SUMS` 上传到同一 CNB Release，并保证其他附件也是本次本机构建对应的文件。不要混用 CI 与本机产生的不同二进制及校验清单。后续安卓正式发版同样在本机签名发布；CI 保持不接触私钥。
 
