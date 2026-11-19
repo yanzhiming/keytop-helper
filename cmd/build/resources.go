@@ -30,6 +30,14 @@ func windowsResources(arch, appVersion string) (func(), error) {
 	info.Set(version.LangNeutral, version.CompanyName, "Siem")
 	info.Set(version.LangNeutral, version.LegalCopyright, "Siem <yan@zhiming.xyz>")
 	rs.SetVersionInfo(info)
+	// Common Controls v6 gives the Win32 controls their modern themed look;
+	// without this manifest buttons and checkboxes render in the legacy style.
+	rs.SetManifest(winres.AppManifest{
+		Description:         "科拓酒店停车台账助手",
+		Compatibility:       winres.Win10AndAbove,
+		DPIAwareness:        winres.DPIPerMonitorV2,
+		UseCommonControlsV6: true,
+	})
 	file := filepath.Join("cmd", "parking-ledger", "rsrc_windows_"+arch+".syso")
 	output, err := os.Create(file)
 	if err != nil {

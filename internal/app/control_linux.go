@@ -23,6 +23,7 @@ type gtkAPI struct {
 	WindowSetSize      func(uintptr, int32, int32)                                     `c:"gtk_window_set_default_size"`
 	WindowSetResizable func(uintptr, int32)                                            `c:"gtk_window_set_resizable"`
 	WindowSetPosition  func(uintptr, int32)                                            `c:"gtk_window_set_position"`
+	WindowSetDeletable func(uintptr, int32)                                            `c:"gtk_window_set_deletable"`
 	WindowSetTitlebar  func(uintptr, uintptr)                                          `c:"gtk_window_set_titlebar"`
 	WindowIconify      func(uintptr)                                                   `c:"gtk_window_iconify"`
 	WindowPresent      func(uintptr)                                                   `c:"gtk_window_present"`
@@ -66,6 +67,8 @@ type gtkAPI struct {
 	StatusEmbedded     func(uintptr) int32                                             `c:"gtk_status_icon_is_embedded"`
 	StatusVisible      func(uintptr, int32)                                            `c:"gtk_status_icon_set_visible"`
 	StatusTooltip      func(uintptr, string)                                           `c:"gtk_status_icon_set_tooltip_text"`
+	SettingsDefault    func() uintptr                                                  `c:"gtk_settings_get_default"`
+	ObjectSet          func(uintptr, string, string, uintptr)                          `c:"g_object_set"`
 	Connect            func(uintptr, string, uintptr, uintptr, uintptr, uint32) uint64 `c:"g_signal_connect_data"`
 	Timeout            func(uint32, uintptr, uintptr) uint32                           `c:"g_timeout_add"`
 	SourceRemove       func(uint32) int32                                              `c:"g_source_remove"`
@@ -101,7 +104,16 @@ func runControl(c Control) error {
 	if g.InitCheck(0, 0) == 0 {
 		return fmt.Errorf("没有可用的图形桌面；可使用 --no-ui 运行后台服务")
 	}
+	// Title bar shows only the minimize button: GNOME's default layout is
+	// close-only, and deletable(false) removes the close button entirely while
+	// also telling the WM that closing is not allowed. The in-window 退出
+	// button and the tray menu quit the app. Desktops with WM-side decorations
+	// (KDE, XFCE, …) keep their native buttons and honor the no-close hint.
+	if settings := g.SettingsDefault(); settings != 0 {
+		g.ObjectSet(settings, "gtk-decoration-layout", ":minimize", 0)
+	}
 	window := g.WindowNew(0)
+	g.WindowSetDeletable(window, 0)
 	iconFile, iconErr := brandIconFile(c.Root)
 	if iconErr == nil {
 		g.WindowSetIconFile(window, iconFile, 0)
@@ -111,12 +123,8 @@ func runControl(c Control) error {
 	g.WindowSetSize(window, 440, 500)
 	g.WindowSetResizable(window, 0)
 	g.WindowSetPosition(window, 1)
-	header := g.HeaderNew()
-	g.HeaderSetTitle(header, "科拓酒店停车台账助手")
-	minimize := g.ButtonNew("—")
-	g.WidgetTooltip(minimize, "最小化")
-	g.HeaderPackEnd(header, minimize)
-	g.WindowSetTitlebar(window, header)
+	// No custom header bar: the window uses the desktop's own title bar with
+	// its native minimize and close buttons (WM decorations or GTK fallback).
 	content := g.BoxNew(1, 14)
 	g.ContainerBorder(content, 20)
 	g.ContainerAdd(window, content)
@@ -220,8 +228,7 @@ func runControl(c Control) error {
 		}
 	}
 	connect := func(widget uintptr, event string, fn any) { g.Connect(widget, event, purego.NewCallback(fn), 0, 0, 0) }
-	connect(minimize, "clicked", func(uintptr, uintptr) { minimizeWindow() })
-	connect(window, "delete-event", func(uintptr, uintptr, uintptr) int32 { c.Exit(); return 1 })
+	connect(window, "delete-event", func(uintptr, uintptr, uintptr) int32 { return 1 })
 	connect(restart, "clicked", func(uintptr, uintptr) {
 		if e := c.restart(g.EntryGet(port)); e != nil {
 			g.LabelText(detail, e.Error())

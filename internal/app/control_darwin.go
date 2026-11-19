@@ -51,26 +51,20 @@ func runControl(c Control) error {
 		}
 	}
 	trayAvailable := false
-	windowClass, e := objc.RegisterClass("ParkingLedgerNativeWindow", objc.GetClass("NSWindow"), nil, nil, []objc.MethodDef{{Cmd: sel("miniaturize:"), Fn: func(self objc.ID, cmd objc.SEL, sender objc.ID) {
-		if trayAvailable {
-			self.Send(sel("orderOut:"), sender)
-		} else {
-			self.SendSuper(cmd, sender)
-		}
-	}}})
-	if e != nil {
-		return e
-	}
-	window := objc.ID(windowClass).Send(sel("alloc"))
-	window = window.Send(sel("initWithContentRect:styleMask:backing:defer:"), rect(0, 0, 440, 490), uint64(1|4), uint64(2), false)
+	// A stock NSWindow with Titled|Miniaturizable|Closable gives the native
+	// red/yellow buttons; minimize keeps the standard Dock behavior.
+	window := objc.ID(objc.GetClass("NSWindow")).Send(sel("alloc"))
+	window = window.Send(sel("initWithContentRect:styleMask:backing:defer:"), rect(0, 0, 440, 490), uint64(1|2|4), uint64(2), false)
 	if window == 0 {
 		return fmt.Errorf("NSWindow initialization failed")
 	}
 	window.Send(sel("setReleasedWhenClosed:"), false)
 	window.Send(sel("setTitle:"), str("科拓酒店停车台账助手"))
 	window.Send(sel("center"))
+	// Only the yellow minimize light stays visible; close and zoom are hidden
+	// so the service keeps running. The in-window button and menu bar exit.
 	window.Send(sel("standardWindowButton:"), uint64(0)).Send(sel("setHidden:"), true)
-	window.Send(sel("standardWindowButton:"), uint64(2)).Send(sel("setHidden:"), true)
+	window.Send(sel("standardWindowButton:"), uint64(1)).Send(sel("setHidden:"), true)
 	content := window.Send(sel("contentView"))
 	field := func(text string, x, y, w, h float64, editable bool) objc.ID {
 		v := objc.ID(objc.GetClass("NSTextField")).Send(sel("alloc"))

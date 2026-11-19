@@ -28,8 +28,29 @@ func runControl(c Control) error {
 	if icon == 0 {
 		icon = call("LoadIconW", 0, 32512)
 	}
-	trayOK, hidden := false, false
-	data := notifyIcon{ID: 1, Flags: 1 | 2 | 4, Callback: 0x8001, Icon: icon, Version: 4}
+	// Tray and title-bar small icons need the small-metric size; the plain icon
+	// handle is a 32px image that Windows would blur when scaling down.
+	smallMetrics := func() (uintptr, uintptr) {
+		if p := user32.NewProc("GetSystemMetricsForDpi"); p.Find() == nil {
+			cx, _, _ := p.Call(49, dpi)
+			cy, _, _ := p.Call(50, dpi)
+			if cx != 0 && cy != 0 {
+				return cx, cy
+			}
+		}
+		return call("GetSystemMetrics", 49), call("GetSystemMetrics", 50)
+	}
+	smallIcon := icon
+	if cx, cy := smallMetrics(); cx != 0 && cy != 0 {
+		if h := call("LoadImageW", uintptr(instance), 1, 1, cx, cy, 0x8000); h != 0 {
+			smallIcon = h
+		}
+	}
+	trayOK, hidden, hinted := false, false, false
+	// A stable GUID lets Windows keep the user's "show on taskbar corner"
+	// choice across reinstalls and version upgrades.
+	data := notifyIcon{ID: 1, Flags: 1 | 2 | 4 | 0x20, Callback: 0x8001, Icon: smallIcon, Version: 4}
+	data.GUID = windows.GUID{Data1: 0x7a6c9b41, Data2: 0x52d8, Data3: 0x4f0e, Data4: [8]byte{0x9b, 0x3a, 0xc1, 0x8d, 0x5e, 0x42, 0xf0, 0xb6}}
 	data.Size = uint32(unsafe.Sizeof(data))
 	copy(data.Tip[:], windows.StringToUTF16("科拓酒店停车台账助手"))
 	shellNotify := shell32.NewProc("Shell_NotifyIconW")
@@ -44,11 +65,24 @@ func runControl(c Control) error {
 		}
 		return v != 0
 	}
+	trayHint := func() {
+		if hinted {
+			return
+		}
+		hinted = true
+		balloon := data
+		balloon.Flags |= 0x10
+		balloon.InfoFlags = 1
+		copy(balloon.InfoTitle[:], windows.StringToUTF16("科拓酒店停车台账助手"))
+		copy(balloon.Info[:], windows.StringToUTF16("已最小化到系统托盘；若未直接看到图标，请展开任务栏角落的隐藏区域。"))
+		_, _, _ = shellNotify.Call(1, uintptr(unsafe.Pointer(&balloon)))
+	}
 	show := func() { hidden = false; call("ShowWindow", hwnd, 9); call("SetForegroundWindow", hwnd) }
 	minimize := func() {
 		if trayOK {
 			hidden = true
 			call("ShowWindow", hwnd, 0)
+			trayHint()
 		} else {
 			call("ShowWindow", hwnd, 6)
 		}
@@ -148,8 +182,6 @@ func runControl(c Control) error {
 		switch message {
 		case 0x111:
 			switch wparam & 0xffff {
-			case 10:
-				minimize()
 			case 11:
 				if e := c.restart(text(port)); e != nil {
 					setText(detailLabel, e.Error())
@@ -176,17 +208,7 @@ func runControl(c Control) error {
 		case 0x113:
 			refresh()
 			return 0
-		case 0x201: // Native drag handling for the title area, without close/maximize decorations.
-			if int32(lparam>>16&0xffff) < int32(scale(55)) {
-				call("ReleaseCapture")
-				call("SendMessageW", window, 0xa1, 2, 0)
-			}
-			return 0
 		case 0x112:
-			if wparam&0xfff0 == 0xf020 {
-				minimize()
-				return 0
-			}
 			if wparam&0xfff0 == 0xf060 {
 				c.Exit()
 				return 0
@@ -230,45 +252,56 @@ func runControl(c Control) error {
 		return call("DefWindowProcW", window, uintptr(message), wparam, lparam)
 	})
 	name := utf16("ParkingLedgerControlWindow")
-	wc := windowClass{Proc: proc, Instance: uintptr(instance), Name: name, Icon: icon, Cursor: call("LoadCursorW", 0, 32512), Background: 6}
+	wc := windowClass{Proc: proc, Instance: uintptr(instance), Name: name, Icon: icon, SmallIcon: smallIcon, Cursor: call("LoadCursorW", 0, 32512), Background: 6}
 	wc.Size = uint32(unsafe.Sizeof(wc))
 	if call("RegisterClassExW", uintptr(unsafe.Pointer(&wc))) == 0 {
 		return fmt.Errorf("RegisterClassExW failed")
 	}
 	defer call("UnregisterClassW", uintptr(unsafe.Pointer(name)), uintptr(instance))
-	width, height := scale(440), scale(520)
+	// Standard caption drawing only the native minimize button: WS_SYSMENU is
+	// omitted, which removes the close button (and the title-bar menu), while
+	// WS_MAXIMIZEBOX is absent so maximize stays greyed. Sizing via
+	// AdjustWindowRectEx keeps the client area exact for the control layout.
+	const windowStyle = 0xc20000 // WS_OVERLAPPED|WS_CAPTION|WS_MINIMIZEBOX
+	var client struct{ Left, Top, Right, Bottom int32 }
+	client.Right, client.Bottom = int32(scale(440)), int32(scale(470))
+	_, _, _ = user32.NewProc("AdjustWindowRectEx").Call(uintptr(unsafe.Pointer(&client)), windowStyle, 0, 0x40000)
+	width, height := uintptr(client.Right-client.Left), uintptr(client.Bottom-client.Top)
 	x := (call("GetSystemMetrics", 0) - width) / 2
 	y := (call("GetSystemMetrics", 1) - height) / 2
-	hwnd = call("CreateWindowExW", 0x40000, uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(utf16("科拓酒店停车台账助手"))), 0x80000000|0x800000|0x80000|0x20000, x, y, width, height, 0, 0, uintptr(instance), 0)
+	hwnd = call("CreateWindowExW", 0x40000, uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(utf16("科拓酒店停车台账助手"))), windowStyle, x, y, width, height, 0, 0, uintptr(instance), 0)
 	if hwnd == 0 {
 		return fmt.Errorf("CreateWindowExW failed")
 	}
 	gdi := windows.NewLazySystemDLL("gdi32.dll")
-	font, _, _ := gdi.NewProc("GetStockObject").Call(17)
+	// The stock GUI font renders Chinese as an old bitmap face; prefer the
+	// modern UI font with a graceful fallback to the stock object.
+	font, _, _ := gdi.NewProc("CreateFontW").Call(uintptr(-int(dpi)*9/72), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, uintptr(unsafe.Pointer(utf16("Microsoft YaHei UI"))))
+	if font == 0 {
+		font, _, _ = gdi.NewProc("GetStockObject").Call(17)
+	}
 	create := func(class, label string, id uintptr, x, y, w, h int, style uintptr) uintptr {
 		v := call("CreateWindowExW", 0, uintptr(unsafe.Pointer(utf16(class))), uintptr(unsafe.Pointer(utf16(label))), 0x50000000|style, scale(x), scale(y), scale(w), scale(h), hwnd, id, uintptr(instance), 0)
 		call("SendMessageW", v, 0x30, font, 1)
 		return v
 	}
-	create("STATIC", "科拓酒店停车台账助手", 0, 20, 18, 340, 26, 0)
-	create("BUTTON", "—", 10, 385, 10, 34, 32, 0x10000)
-	create("BUTTON", "服务信息", 0, 20, 62, 396, 166, 7)
-	statusLabel = create("STATIC", "", 0, 36, 86, 364, 24, 0)
-	addressLabel = create("STATIC", "", 14, 36, 118, 364, 22, 0x100)
-	create("STATIC", "服务端口", 0, 36, 159, 100, 24, 0)
-	port = create("EDIT", "", 15, 296, 153, 104, 28, 0x10000|0x800000|0x2000|0x80)
+	create("BUTTON", "服务信息", 0, 20, 12, 396, 166, 7)
+	statusLabel = create("STATIC", "", 0, 36, 36, 364, 24, 0)
+	addressLabel = create("STATIC", "", 14, 36, 68, 364, 22, 0x100)
+	create("STATIC", "服务端口", 0, 36, 109, 100, 24, 0)
+	port = create("EDIT", "", 15, 296, 103, 104, 28, 0x10000|0x800000|0x2000|0x80)
 	call("SendMessageW", port, 0xc5, 5, 0)
-	create("STATIC", "修改端口后，点击下方重启服务生效", 0, 36, 195, 364, 22, 0)
-	create("BUTTON", "软件更新", 0, 20, 240, 396, 102, 7)
-	updateText = create("STATIC", "", 0, 36, 263, 364, 24, 0)
-	autoUpdate = create("BUTTON", "自动更新", 16, 36, 301, 142, 26, 0x10000|3)
-	checkUpdate = create("BUTTON", "检查更新", 17, 296, 297, 104, 30, 0x10000)
-	detailLabel = create("STATIC", controlDetail(c.Service.snapshot()), 0, 24, 354, 388, 34, 0)
-	restart = create("BUTTON", "重启服务", 11, 24, 402, 188, 36, 0x10000)
-	create("BUTTON", "退出", 12, 224, 402, 188, 36, 0x10000)
-	auto = create("BUTTON", "开机自启", 13, 24, 461, 112, 26, 0x10000|3)
-	create("STATIC", authorInfo, 0, 142, 453, 270, 20, 2)
-	create("STATIC", versionInfo(), 0, 142, 477, 270, 20, 2)
+	create("STATIC", "修改端口后，点击下方重启服务生效", 0, 36, 145, 364, 22, 0)
+	create("BUTTON", "软件更新", 0, 20, 190, 396, 102, 7)
+	updateText = create("STATIC", "", 0, 36, 213, 364, 24, 0)
+	autoUpdate = create("BUTTON", "自动更新", 16, 36, 251, 142, 26, 0x10000|3)
+	checkUpdate = create("BUTTON", "检查更新", 17, 296, 247, 104, 30, 0x10000)
+	detailLabel = create("STATIC", controlDetail(c.Service.snapshot()), 0, 24, 304, 388, 34, 0)
+	restart = create("BUTTON", "重启服务", 11, 24, 352, 188, 36, 0x10000)
+	create("BUTTON", "退出", 12, 224, 352, 188, 36, 0x10000)
+	auto = create("BUTTON", "开机自启", 13, 24, 411, 112, 26, 0x10000|3)
+	create("STATIC", authorInfo, 0, 142, 403, 270, 20, 2)
+	create("STATIC", versionInfo(), 0, 142, 427, 270, 20, 2)
 
 	refresh()
 	trayOK = addTray()
