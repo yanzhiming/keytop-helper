@@ -258,11 +258,11 @@ func runControl(c Control) error {
 		return fmt.Errorf("RegisterClassExW failed")
 	}
 	defer call("UnregisterClassW", uintptr(unsafe.Pointer(name)), uintptr(instance))
-	// Standard caption drawing only the native minimize button: WS_SYSMENU is
-	// omitted, which removes the close button (and the title-bar menu), while
-	// WS_MAXIMIZEBOX is absent so maximize stays greyed. Sizing via
-	// AdjustWindowRectEx keeps the client area exact for the control layout.
-	const windowStyle = 0xc20000 // WS_OVERLAPPED|WS_CAPTION|WS_MINIMIZEBOX
+	// Standard caption showing all three buttons: WS_SYSMENU must stay or the
+	// whole button cluster disappears. Maximize renders greyed because the
+	// style omits WS_MAXIMIZEBOX; deleting SC_CLOSE below greys out the X.
+	// Sizing via AdjustWindowRectEx keeps the client area exact.
+	const windowStyle = 0xca0000 // WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX
 	var client struct{ Left, Top, Right, Bottom int32 }
 	client.Right, client.Bottom = int32(scale(440)), int32(scale(470))
 	_, _, _ = user32.NewProc("AdjustWindowRectEx").Call(uintptr(unsafe.Pointer(&client)), windowStyle, 0, 0x40000)
@@ -272,6 +272,11 @@ func runControl(c Control) error {
 	hwnd = call("CreateWindowExW", 0x40000, uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(utf16("科拓酒店停车台账助手"))), windowStyle, x, y, width, height, 0, 0, uintptr(instance), 0)
 	if hwnd == 0 {
 		return fmt.Errorf("CreateWindowExW failed")
+	}
+	// Removing SC_CLOSE keeps the native X visible but greyed out; the app
+	// exits through the in-window button or the tray menu.
+	if menu := call("GetSystemMenu", hwnd, 0); menu != 0 {
+		call("DeleteMenu", menu, 0xf060, 0)
 	}
 	gdi := windows.NewLazySystemDLL("gdi32.dll")
 	// The stock GUI font renders Chinese as an old bitmap face; prefer the
