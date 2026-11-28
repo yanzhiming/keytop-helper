@@ -3,6 +3,7 @@ import { ref, reactive, watch } from 'vue'
 import { api, postJson, CODES } from '../api'
 import SettingsBackup from './SettingsBackup.vue'
 import SettingsConfigShare from './SettingsConfigShare.vue'
+import SettingsAbout from './SettingsAbout.vue'
 import AppUpdatePanel from './AppUpdatePanel.vue'
 import { androidApp } from '../android'
 const props = defineProps({ show: Boolean, initialTab: String, scanRequest: Number })
@@ -105,8 +106,9 @@ async function save(){
       </n-tab-pane>
       <n-tab-pane name="share" :tab="androidApp?'扫码配置':'配置分享'"><SettingsConfigShare :active="show&&tab==='share'" :configured="configured" :scan-request="scanRequest>handledScan?scanRequest:0" @scan-started="handledScan=scanRequest" @busy="shareBusy=$event" @imported="openSettings();emit('saved')" /></n-tab-pane>
       <n-tab-pane name="backup" tab="备份恢复"><SettingsBackup @busy="backupBusy=$event" @restored="openSettings();emit('saved')" /></n-tab-pane>
+      <n-tab-pane name="about" tab="关于应用"><SettingsAbout :active="show&&tab==='about'" /></n-tab-pane>
     </n-tabs>
     <n-alert v-if="msg" :type="msgKind" style="margin-top:12px">{{ msg }}</n-alert>
-    <template #footer><n-flex justify="end"><n-button :disabled="saving||backupBusy||shareBusy" @click="emit('update:show',false)">取消</n-button><n-button v-if="tab!=='share'" type="primary" :loading="saving" :disabled="backupBusy||shareBusy" @click="save">保存</n-button></n-flex></template>
+    <template #footer><n-flex justify="end"><n-button :disabled="saving||backupBusy||shareBusy" @click="emit('update:show',false)">取消</n-button><n-button v-if="tab!=='share'&&tab!=='about'" type="primary" :loading="saving" :disabled="backupBusy||shareBusy" @click="save">保存</n-button></n-flex></template>
   </n-modal>
 </template>

@@ -21,10 +21,10 @@ test('each supported plate renders its classified color in the ledger badge', as
 })
 test('police marker is red and diplomatic marker uses the black and white style', async () => {
   const police = await renderToString(createSSRApp({ render: () => h(PlateBadge, { plate: '浙A1234警' }) }))
-  assert.match(police, /class="plate-red">警/)
+  assert.match(police, /class="plate-red[^"]*">警/)
   const embassy = await renderToString(createSSRApp({ render: () => h(PlateBadge, { plate: '123456使' }) }))
   assert(embassy.includes('plate-black'))
-  assert(!embassy.includes('class="plate-red"'))
+  assert(!embassy.includes('class="plate-red'))
 })
 test('plate normalization tolerates separators without changing type', () => {
   assert.equal(plates.getPlateType('浙·A 1234学').id, 'learner')

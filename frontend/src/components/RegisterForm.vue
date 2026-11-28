@@ -1,8 +1,9 @@
 <script setup>
 import { ref, computed, watch, inject, nextTick, onBeforeUnmount } from 'vue'
-import { HomeOutline, DocumentTextOutline, CheckmarkDoneOutline } from '@vicons/ionicons5'
+import { DocumentTextOutline, CheckmarkDoneOutline } from '@vicons/ionicons5'
 import { useDialog } from 'naive-ui'
 import PlateInput from './PlateInput.vue'
+import RoomInput from './RoomInput.vue'
 import RedemptionPreview from './RedemptionPreview.vue'
 import { isValidPlate } from '../plates'
 import { postJson, CODES, normPlate } from '../api'
@@ -10,7 +11,7 @@ const props=defineProps({staffName:{type:String,default:null}})
 const emit=defineEmits(['done'])
 const showBanner=inject('showBanner'),clearBanner=inject('clearBanner'),dialog=useDialog()
 const roomNo=ref(''),remark=ref(''),plate=ref(''),code=ref(''),mode=ref('plate'),busy=ref(false)
-const plateRef=ref(null),roomRef=ref(null),preview=ref(null),previewLoading=ref(false),previewError=ref('')
+const plateRef=ref(null),preview=ref(null),previewLoading=ref(false),previewError=ref('')
 let timer,seq=0,request
 const vehicle=computed(()=>({mode:mode.value,plate:normPlate(plate.value),code:code.value.trim().toUpperCase()}))
 const ready=computed(()=>mode.value==='noplate'?vehicle.value.code.length>=1:isValidPlate(vehicle.value.plate))
@@ -61,9 +62,7 @@ onBeforeUnmount(()=>{clearTimeout(timer);request?.abort();seq++})
   <n-card class="form-card" :bordered="false">
     <n-form label-placement="top" :show-feedback="false" @submit.prevent="submit()">
       <n-form-item label="房间号（选填）">
-        <n-input ref="roomRef" class="room-input" v-model:value="roomNo" placeholder="如 8302" :maxlength="5" :input-props="{autocomplete:'off','aria-label':'房间号'}" @keydown.enter.prevent="submit()">
-          <template #prefix><n-icon><HomeOutline /></n-icon></template>
-        </n-input>
+        <RoomInput v-model="roomNo" @enter="submit()" />
       </n-form-item>
       <n-form-item label="车牌号" required><PlateInput ref="plateRef" v-model="plate" v-model:code="code" v-model:mode="mode" @enter="submit()" /></n-form-item>
       <n-form-item label="抵扣前预览">

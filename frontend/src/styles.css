@@ -132,13 +132,24 @@ main { background:color-mix(in srgb, var(--ui-borderColor) 35%, var(--ui-cardCol
 }
 .kp-grid button.disabled { background: var(--ui-hoverColor); color: var(--ui-borderColor); cursor: not-allowed; box-shadow: none; }
 .kp-grid button.empty { background: transparent; border-color: transparent; cursor: default; box-shadow: none; }
+/* Room number numpad: compact three-column grid next to the input. */
+.keypad-num { width: 196px; }
+.kp-num .kp-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.keypad-mobile .kp-num { max-width: 360px; margin: 0 auto; }
 
 
 .records-table { flex: 1; min-height: 0; margin-top: 16px; }
 .records-footer { margin-top: 16px; font-size: 13px; }
-.plate-badge { display: inline-flex; align-items: center; white-space: nowrap; border: 1px solid currentColor; border-radius: 4px; padding: 2px 5px; font-family: "Microsoft YaHei", monospace; font-size: 14px; font-weight: 600; letter-spacing: 1px; line-height: 24px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 25%); }
+/* Fixed-width slots per character keep every badge of the same length identical; the province glyph uses a full-width slot. */
+.plate-badge { display: inline-flex; align-items: center; white-space: nowrap; border: 1px solid currentColor; border-radius: 4px; padding: 2px 5px; font-family: "Microsoft YaHei", monospace; font-size: 14px; font-weight: 600; line-height: 24px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 25%); }
+.plate-badge > span { flex: none; min-width: 0; width: 1em; text-align: center; }
+.plate-badge > span:nth-child(n+2) { width: 0.7em; }
+/* Full-width glyphs like 学/挂/警/港/澳 are condensed to match the plate font's narrow slots. */
+.plate-badge .plate-han { transform: scaleX(0.75); }
 .plate-badge > span:nth-child(2) { margin-right: 4px; }
-.plate-blue { background: #165ca9; color: #fff; }
+/* Real plates carry an inner frame line with the plate colour around it; the matching border keeps the badge size unchanged. */
+.plate-blue { background: #165ca9; color: #fff; border-color: #165ca9; border-width: 2px; padding: 1px 4px; box-shadow: inset 0 0 0 1px #fff; }
+.plate-yellow { background: #ffd439; color: #181818; border-color: #ffd439; border-width: 2px; padding: 1px 4px; box-shadow: inset 0 0 0 1px #181818; }
 .plate-green { background: linear-gradient(#f1fff1, #65cf75); color: #172c1b; }
 .plate-yellow { background: #ffd439; color: #181818; }
 .plate-black { background: #202327; color: #fff; }
