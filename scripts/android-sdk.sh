@@ -8,7 +8,15 @@ fetch() {
     [ ! -d "$destination" ] || return 0
     archive="$ANDROID_HOME/.downloads/$filename"
     if ! [ -f "$archive" ] || ! printf '%s  %s\n' "$checksum" "$archive" | sha256sum -c - >/dev/null 2>&1; then
-        curl -fL --retry 3 -o "$archive" "https://dl.google.com/android/repository/$filename"
+        rm -f "$archive"
+        # Tencent Cloud mirror first, official repository as fallback; sha256 decides which copy is kept.
+        for base in "https://mirrors.cloud.tencent.com/AndroidSDK" "https://dl.google.com/android/repository"; do
+            if curl -fL --retry 2 --connect-timeout 15 -o "$archive" "$base/$filename" &&
+               printf '%s  %s\n' "$checksum" "$archive" | sha256sum -c - >/dev/null 2>&1; then
+                break
+            fi
+            rm -f "$archive"
+        done
     fi
     printf '%s  %s\n' "$checksum" "$archive" | sha256sum -c -
     work=$(mktemp -d "$ANDROID_HOME/.downloads/unpack.XXXXXX")

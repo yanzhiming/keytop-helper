@@ -16,7 +16,7 @@ main:
         cancel-in-progress: true
       stages:
         - name: download-site-install
-          script: npm --prefix download-site ci --cache /root/.npm
+          script: npm --prefix download-site ci --cache /root/.npm --registry=https://registry.npmmirror.com
         - name: download-site-test-and-build
           script: |
             set -eu
@@ -51,12 +51,14 @@ v*:
           - /root/.cache/keytop-android-sdk:copy-on-write
       env:
         GOTOOLCHAIN: local
+        # 国内模块代理，官方 proxy.golang.org 在流水线常被限流。
+        GOPROXY: https://goproxy.cn,https://goproxy.io,direct
       stages:
         - name: frontend-test-and-build
           image: node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
           script: |
             set -eu
-            npm --prefix frontend ci
+            npm --prefix frontend ci --registry=https://registry.npmmirror.com
             npm run test:web
             npm run build
             node scripts/frontend-notices.mjs
@@ -70,6 +72,7 @@ v*:
         - name: cross-platform-release-build
           script: |
             set -eu
+            sed -ri 's@deb\.debian\.org@mirrors.cloud.tencent.com@g' /etc/apt/sources.list.d/*.sources /etc/apt/sources.list 2>/dev/null || true
             apt-get update
             apt-get install -y --no-install-recommends nsis
             go run ./cmd/build -skip-tests -version "${CNB_BRANCH#v}" -windows-installer
@@ -78,6 +81,7 @@ v*:
           imports: https://cnb.cool/yanzhiming/keytop-helper-key/-/blob/main/android-signing.yml
           script: |
             set -eu
+            sed -ri 's@deb\.debian\.org@mirrors.cloud.tencent.com@g' /etc/apt/sources.list.d/*.sources /etc/apt/sources.list 2>/dev/null || true
             apt-get update
             apt-get install -y --no-install-recommends default-jdk-headless unzip curl ca-certificates
             export ANDROID_HOME=/root/.cache/keytop-android-sdk
