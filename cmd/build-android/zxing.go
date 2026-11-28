@@ -25,16 +25,7 @@ func zxingCore() (string, error) {
 	if data, e := os.ReadFile(path); e == nil && valid(data) {
 		return path, nil
 	}
-	client := http.Client{Timeout: 90 * time.Second}
-	response, err := client.Get("https://repo.maven.apache.org/maven2/com/google/zxing/core/" + zxingVersion + "/core-" + zxingVersion + ".jar")
-	if err != nil {
-		return "", fmt.Errorf("download ZXing: %w", err)
-	}
-	defer response.Body.Close()
-	if response.StatusCode != 200 {
-		return "", fmt.Errorf("download ZXing: HTTP %d", response.StatusCode)
-	}
-	data, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+	data, err := downloadZxingJar()
 	if err != nil {
 		return "", err
 	}
@@ -61,4 +52,33 @@ func zxingCore() (string, error) {
 		return "", err
 	}
 	return path, nil
+}
+
+// Maven Central throttles bursty CI runners (HTTP 429); back off and retry transient failures.
+func downloadZxingJar() ([]byte, error) {
+	client := http.Client{Timeout: 90 * time.Second}
+	target := "https://repo.maven.apache.org/maven2/com/google/zxing/core/" + zxingVersion + "/core-" + zxingVersion + ".jar"
+	for attempt, delay := 1, 10*time.Second; ; attempt++ {
+		response, err := client.Get(target)
+		if err != nil {
+			if attempt >= 5 {
+				return nil, fmt.Errorf("download ZXing: %w", err)
+			}
+		} else if response.StatusCode == 200 {
+			data, readErr := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+			response.Body.Close()
+			return data, readErr
+		} else {
+			status := response.StatusCode
+			response.Body.Close()
+			if status != http.StatusTooManyRequests && status < 500 {
+				return nil, fmt.Errorf("download ZXing: HTTP %d", status)
+			}
+			if attempt >= 5 {
+				return nil, fmt.Errorf("download ZXing: HTTP %d after %d attempts", status, attempt)
+			}
+		}
+		time.Sleep(delay)
+		delay += 20 * time.Second
+	}
 }
