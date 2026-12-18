@@ -1,5 +1,6 @@
 <script setup>
 import { ref, reactive, watch } from 'vue'
+import { CloseOutline } from '@vicons/ionicons5'
 import { api, postJson, CODES } from '../api'
 import SettingsBackup from './SettingsBackup.vue'
 import SettingsConfigShare from './SettingsConfigShare.vue'
@@ -51,11 +52,16 @@ async function save(){
 </script>
 
 <template>
-  <n-modal :show="show" preset="card" title="设置" style="width:620px;max-width:94vw;max-height:90dvh"
+  <n-modal :show="show" preset="card" style="width:620px;max-width:94vw;max-height:90dvh"
     :auto-focus="false"
-    :content-style="{maxHeight:'65dvh',overflowY:'auto',padding:'8px 20px 20px'}" :bordered="false"
-    :mask-closable="!saving&&!backupBusy&&!shareBusy" :closable="!saving&&!backupBusy&&!shareBusy" :close-on-esc="!saving&&!backupBusy&&!shareBusy" @update:show="value=>emit('update:show',value)">
-    <n-tabs v-model:value="tab" type="line" animated>
+    :content-style="{maxHeight:'75dvh',overflowY:'auto',padding:'12px 20px 20px'}" :bordered="false"
+    :mask-closable="!saving&&!backupBusy&&!shareBusy" :closable="false" :close-on-esc="!saving&&!backupBusy&&!shareBusy" @update:show="value=>emit('update:show',value)">
+    <n-tabs v-model:value="tab" type="line" animated center-active-tab class="settings-tabs">
+      <template #suffix>
+        <n-button quaternary circle size="small" aria-label="关闭设置" :disabled="saving||backupBusy||shareBusy" @click="emit('update:show', false)">
+          <template #icon><n-icon><CloseOutline /></n-icon></template>
+        </n-button>
+      </template>
       <n-tab-pane name="general" tab="基本设置">
         <n-form label-placement="top" :show-feedback="false" class="settings-form">
           <n-form-item label="页面标题"><n-input v-model:value="title" :maxlength="40" :input-props="{'aria-label':'页面标题'}" /></n-form-item>
@@ -65,7 +71,6 @@ async function save(){
               <n-input-group class="staff-add"><n-input v-model:value="staffNew" placeholder="输入姓名后添加" :maxlength="12" @keydown.enter.prevent="addStaff" /><n-button type="primary" ghost @click="addStaff">添加</n-button></n-input-group>
             </n-space>
           </n-form-item>
-          <AppUpdatePanel />
           <n-button v-if="androidApp" @click="androidApp.showMenu()" style="margin-top:16px">应用信息与更新</n-button>
         </n-form>
       </n-tab-pane>
@@ -106,7 +111,7 @@ async function save(){
       </n-tab-pane>
       <n-tab-pane name="share" :tab="androidApp?'扫码配置':'配置分享'"><SettingsConfigShare :active="show&&tab==='share'" :configured="configured" :scan-request="scanRequest>handledScan?scanRequest:0" @scan-started="handledScan=scanRequest" @busy="shareBusy=$event" @imported="openSettings();emit('saved')" /></n-tab-pane>
       <n-tab-pane name="backup" tab="备份恢复"><SettingsBackup @busy="backupBusy=$event" @restored="openSettings();emit('saved')" /></n-tab-pane>
-      <n-tab-pane name="about" tab="关于应用"><SettingsAbout :active="show&&tab==='about'" /></n-tab-pane>
+      <n-tab-pane name="about" tab="关于应用"><SettingsAbout :active="show&&tab==='about'" /><AppUpdatePanel /></n-tab-pane>
     </n-tabs>
     <n-alert v-if="msg" :type="msgKind" style="margin-top:12px">{{ msg }}</n-alert>
     <template #footer><n-flex justify="end"><n-button :disabled="saving||backupBusy||shareBusy" @click="emit('update:show',false)">取消</n-button><n-button v-if="tab!=='share'&&tab!=='about'" type="primary" :loading="saving" :disabled="backupBusy||shareBusy" @click="save">保存</n-button></n-flex></template>

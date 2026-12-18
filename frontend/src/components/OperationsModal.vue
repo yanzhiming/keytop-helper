@@ -1,6 +1,7 @@
 <script setup>
 import { ref,computed,watch,onBeforeUnmount,inject } from 'vue'
 import { api,postJson } from '../api'
+import { formatRecordTime } from '../time'
 const props=defineProps({show:Boolean,initialTab:{type:String,default:'summary'},staffName:{type:String,default:null}})
 const emit=defineEmits(['update:show','changed','inspect'])
 const showBanner=inject('showBanner')
@@ -71,7 +72,7 @@ onBeforeUnmount(()=>{clearInterval(timer);seq++})
           <n-data-table :columns="queueColumns" :data="sync.pending" size="small" :scroll-x="710" :max-height="260"><template #empty><n-empty description="没有待补写记录" /></template></n-data-table>
           <n-divider title-placement="left">抵扣结果待核实</n-divider>
           <n-empty v-if="!sync.unresolved.length" description="没有待核实的抵扣结果" />
-          <n-list v-else bordered><n-list-item v-for="row in sync.unresolved" :key="row.localId"><n-thing :title="row.plate+' · '+row.time" :description="row.verificationNote||'需要核对停车平台记录'"><template #action><n-button size="small" type="warning" @click="emit('inspect',row)">查看并核实</n-button></template></n-thing></n-list-item></n-list>
+          <n-list v-else bordered><n-list-item v-for="row in sync.unresolved" :key="row.localId"><n-thing :title="row.plate+' · '+formatRecordTime(row.time)" :description="row.verificationNote||'需要核对停车平台记录'"><template #action><n-button size="small" type="warning" @click="emit('inspect',row)">查看并核实</n-button></template></n-thing></n-list-item></n-list>
         </n-flex>
       </n-tab-pane>
       <n-tab-pane name="health" tab="运行与备份">

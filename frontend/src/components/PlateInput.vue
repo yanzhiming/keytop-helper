@@ -82,9 +82,20 @@ function setPlate(v, quiet) {
   if (plateValue().length >= 2) scheduleSuggest(); else hideSuggest()
 }
 
+function firstEmptyIndex() {
+  const index = chars.value.findIndex(ch => !ch)
+  return index === -1 ? LEN : index
+}
+
+function resolveBoxIndex(i) {
+  const index = Math.max(0, Math.min(LEN - 1, i))
+  const empty = firstEmptyIndex()
+  return index > empty ? empty : index
+}
+
 function focusBox(i, open) {
   if(props.disabled)return
-  activeIdx.value = Math.max(0, Math.min(LEN - 1, i))
+  activeIdx.value = resolveBoxIndex(i)
   nextTick(() => {
     const el = boxEls.value[activeIdx.value]
     if (el) {
@@ -101,6 +112,12 @@ function focusBox(i, open) {
 
 function onBoxInput(i, e) {
   if (e.isComposing) return
+  const target = resolveBoxIndex(i)
+  if (target !== i) {
+    e.target.value = chars.value[i]
+    focusBox(target, true)
+    return
+  }
   const ch = String(e.target.value || '').normalize('NFKC').toUpperCase()
   if (ch && !allowTyped(i, ch)) {
     e.target.value = chars.value[i]
@@ -120,6 +137,7 @@ function onBeforeInput(i, e) {
 function press(ch) {
   if (!ch) return
   if (ch === 'DEL') { pressDelete(); return }
+  activeIdx.value = resolveBoxIndex(activeIdx.value)
   if (!allowTyped(activeIdx.value, ch)) return
   if (activeIdx.value === 0) {
     chars.value[0] = ch
@@ -148,7 +166,8 @@ function clearPlate() {
 }
 
 function pressDelete() {
-  let i = activeIdx.value
+  let i = resolveBoxIndex(activeIdx.value)
+  activeIdx.value = i
   if (!chars.value[i] && i > 0) { i -= 1; activeIdx.value = i }
   chars.value[i] = ''
   commit()
@@ -401,7 +420,7 @@ defineExpose({ focusPlate: () => focusBox(0, true), focusCode: () => { kpShow.va
           title="从剪贴板识别车牌"
           @mousedown.prevent
           @click="onPasteBtn"
-        >粘贴识别</button>
+        >粘贴<span class="plate-act-extra">识别</span></button>
         <button
           type="button"
           class="plate-act plate-clear"
@@ -409,7 +428,7 @@ defineExpose({ focusPlate: () => focusBox(0, true), focusCode: () => { kpShow.va
           title="清空车牌"
           @mousedown.prevent
           @click="clearPlate"
-        >清空车牌</button>
+        >清空<span class="plate-act-extra">车牌</span></button>
       </div>
     </div>
 

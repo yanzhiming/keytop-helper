@@ -8,6 +8,7 @@ import PlateInput from './PlateInput.vue'
 import OperationsModal from './OperationsModal.vue'
 import { api,postJson,CODES } from '../api'
 import { isValidPlate } from '../plates'
+import { formatRecordTime } from '../time'
 async function copyPlate(plate) {
  try { if(androidApp?.copyText)androidApp.copyText(String(plate||''));else await navigator.clipboard.writeText(String(plate||'')); showBanner('ok','车牌号已复制') }
  catch { showBanner('err','复制失败，请检查浏览器剪贴板权限') }
@@ -41,13 +42,13 @@ function params(){
 }
 const exportLink=computed(()=>{Object.values(filters);scope.value;return '/api/records/export?'+params()})
 const columns=computed(()=>[
-  {title:'登记日期 ↓',key:'time',width:170,ellipsis:{tooltip:true},render:r=>r.time},
-  {title:'车牌号',key:'plate',width:190,render:r=>h('div',{},[h('button',{type:'button',class:'plate-copy ledger-sensitive','aria-label':'复制车牌号 '+r.plate,title:'点击复制车牌号',onClick:event=>{event.stopPropagation();copyPlate(r.plate)}},[h(PlateBadge,{plate:r.plate})]),r.issues?.length?h(NTooltip,{}, {trigger:()=>h(NTag,{size:'tiny',type:'warning',style:'margin-left:4px'},()=> '异常'),default:()=>r.issues.map(i=>i.message).join('；')}):null])},
-  {title:'房间号',key:'roomNo',width:100,render:r=>h(NButton,{class:'ledger-sensitive',text:true,type:r.roomNo?'primary':'error','aria-label':'修改房间号 '+(r.roomNo||'未填'),onClick:()=>openDetail(r)},()=>r.roomNo||'补填')},
-  {title:'登记人',key:'staff',width:100,render:r=>h('span',{class:'ledger-sensitive'},r.staff||'—')},
-  {title:'抵扣',key:'status',width:90,render:r=>h(NTag,{size:'small',bordered:false,type:r.outcome==='PROCESSING'?'info':r.outcome==='UNKNOWN'?'warning':r.status===props.labelSuccess?'success':'error'},()=>r.outcome==='UNKNOWN'?'待核实':r.status===props.labelSuccess?'成功':r.status)},
-  {title:'台账',key:'feishuState',width:90,render:r=>h(NTag,{size:'small',bordered:false,type:r.feishuState==='SYNCED'?'success':r.feishuState==='PENDING'?'warning':'default'},()=>({SYNCED:'已同步',PENDING:'待补写'}[r.feishuState]||'仅本地'))},
-  {title:'操作',key:'actions',width:70,fixed:'right',render:r=>h(NButton,{text:true,type:'primary',onClick:()=>openDetail(r)},()=>r.outcome==='UNKNOWN'?'核实':'详情')}
+  {title:'登记日期 ↓',key:'time',width:124,ellipsis:{tooltip:true},render:r=>formatRecordTime(r.time)},
+  {title:'车牌号',key:'plate',width:150,render:r=>h('div',{},[h('button',{type:'button',class:'plate-copy ledger-sensitive','aria-label':'复制车牌号 '+r.plate,title:'点击复制车牌号',onClick:event=>{event.stopPropagation();copyPlate(r.plate)}},[h(PlateBadge,{plate:r.plate})]),r.issues?.length?h(NTooltip,{}, {trigger:()=>h(NTag,{size:'tiny',type:'warning',style:'margin-left:4px'},()=> '异常'),default:()=>r.issues.map(i=>i.message).join('；')}):null])},
+  {title:'房间号',key:'roomNo',width:76,render:r=>h(NButton,{class:'ledger-sensitive',text:true,type:r.roomNo?'primary':'error','aria-label':'修改房间号 '+(r.roomNo||'未填'),onClick:()=>openDetail(r)},()=>r.roomNo||'补填')},
+  {title:'登记人',key:'staff',width:76,render:r=>h('span',{class:'ledger-sensitive'},r.staff||'—')},
+  {title:'抵扣',key:'status',width:68,render:r=>h(NTag,{size:'small',bordered:false,type:r.outcome==='PROCESSING'?'info':r.outcome==='UNKNOWN'?'warning':r.status===props.labelSuccess?'success':'error'},()=>r.outcome==='UNKNOWN'?'待核实':r.status===props.labelSuccess?'成功':r.status)},
+  {title:'台账',key:'feishuState',width:74,render:r=>h(NTag,{size:'small',bordered:false,type:r.feishuState==='SYNCED'?'success':r.feishuState==='PENDING'?'warning':'default'},()=>({SYNCED:'已同步',PENDING:'待补写'}[r.feishuState]||'仅本地'))},
+  {title:'操作',key:'actions',width:54,fixed:'right',render:r=>h(NButton,{text:true,type:'primary',onClick:()=>openDetail(r)},()=>r.outcome==='UNKNOWN'?'核实':'详情')}
 ])
 const tableWidth=computed(()=>columns.value.reduce((sum,column)=>sum+column.width,0))
 async function load(){
@@ -151,7 +152,7 @@ onBeforeUnmount(()=>{
     <n-drawer-content title="登记详情与修正" :closable="!saving">
     <template v-if="editing">
       <n-descriptions :column="2" size="small" bordered label-placement="top">
-        <n-descriptions-item label="登记时间">{{ editing.time }}</n-descriptions-item><n-descriptions-item label="登记人">{{ editing.staff }}</n-descriptions-item>
+        <n-descriptions-item label="登记时间">{{ formatRecordTime(editing.time) }}</n-descriptions-item><n-descriptions-item label="登记人">{{ editing.staff }}</n-descriptions-item>
         <n-descriptions-item label="抵扣结果">{{ editing.status }} · {{ editing.duration||'未返回时长' }}</n-descriptions-item><n-descriptions-item label="券数量">{{ editing.couponAmount==null?'历史记录未记录张数':editing.couponAmount+' 张' }}</n-descriptions-item>
       </n-descriptions>
       <n-alert v-if="editing.issues?.length" type="warning" style="margin-top:12px">{{ editing.issues.map(issue=>issue.message).join('；') }}

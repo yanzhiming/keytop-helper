@@ -60,7 +60,7 @@ onBeforeUnmount(()=>{window.removeEventListener('keytop-config-scan',onScan);cle
  <n-flex vertical :size="16">
   <template v-if="!androidApp">
    <n-alert type="info">分享已保存的停车平台信息和飞书台账信息，包含账号密码及密钥。请先保存设置；不分享登记人、台账记录和其他基本设置。安卓扫码后使用分享密码解密，无需连接电脑。</n-alert>
-   <n-form label-placement="top" :show-feedback="false" v-if="!qr">
+   <n-form label-placement="top" :show-feedback="false" class="settings-form" v-if="!qr">
     <n-form-item label="分享密码"><n-input v-model:value="password" type="password" show-password-on="click" :maxlength="256" placeholder="至少 8 个字符，单独告知接收人" :disabled="busy" :input-props="{autocomplete:'new-password'}" /></n-form-item>
     <n-form-item label="确认分享密码"><n-input v-model:value="confirmation" type="password" :maxlength="256" :disabled="busy" :input-props="{autocomplete:'new-password'}" @keydown.enter.prevent="generate" /></n-form-item>
    </n-form>
@@ -78,7 +78,7 @@ onBeforeUnmount(()=>{window.removeEventListener('keytop-config-scan',onScan);cle
    <n-button type="primary" :disabled="busy||scanning" @click="scan">{{ scanning?'正在扫码…':scanned?'重新扫码':'扫描配置二维码' }}</n-button>
    <template v-if="scanned">
     <n-tag type="success">已识别配置二维码</n-tag>
-    <n-form label-placement="top" :show-feedback="false">
+    <n-form label-placement="top" :show-feedback="false" class="settings-form">
      <n-form-item label="分享密码"><n-input v-model:value="password" type="password" show-password-on="click" :maxlength="256" placeholder="输入电脑端设置的分享密码" :disabled="busy" :input-props="{autocomplete:'off'}" @keydown.enter.prevent="inspect" /></n-form-item>
     </n-form>
     <n-button :loading="busy" @click="inspect">解密并预览配置</n-button>

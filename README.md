@@ -6,7 +6,9 @@ Go 本地后端、内置 SQLite、Vue 3 / Naive UI 网页。原生控制窗口�
 
 ## 使用
 
-从仓库 Release 下载对应平台的安装包：Windows 推荐运行 `parking-ledger-windows-<架构>-setup.exe`，按当前用户安装，无需管理员权限。Linux/macOS 下载 ZIP 并解压，分别运行 ./parking-ledger 或“科拓酒店停车台账助手.app”。默认访问 http://127.0.0.1:8721/。Windows 仍保留便携 ZIP。
+官网：<https://kthelper.atour.life/>
+
+从[官网](https://kthelper.atour.life/)下载对应平台的安装包：Windows 推荐运行 `parking-ledger-windows-<架构>-setup.exe`，按当前用户安装，无需管理员权限。Linux/macOS 下载 ZIP 并解压，分别运行 ./parking-ledger 或“科拓酒店停车台账助手.app”。默认访问 http://127.0.0.1:8721/。Windows 仍保留便携 ZIP。
 
 安卓独立版包名 `life.atour.kthelper`，内置同一套 Go 后端、SQLite 和网页，使用手机系统 WebView；无需连接电脑。支持 Android 8.0 以上 ARM64 手机及 x86_64/Waydroid。安装、签名与本机构建见 [安卓说明](docs/ANDROID.md)。
 

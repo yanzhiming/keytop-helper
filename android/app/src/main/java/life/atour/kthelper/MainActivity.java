@@ -150,8 +150,8 @@ public final class MainActivity extends Activity {
         }).show();
     }
     private void about() {
-        new AlertDialog.Builder(this).setTitle("关于").setMessage("科拓酒店停车台账助手\n版本：" + BuildInfo.VERSION + "\n作者：Siem <yan@zhiming.xyz>\n包名：life.atour.kthelper\n\nGo 后端、SQLite 和网页均在本机运行。\n安卓在后台时可能被系统暂停，待补写任务会在重新打开后继续。\n\n仓库：" + UpdateClient.REPOSITORY)
-            .setPositiveButton("打开仓库", (d,w) -> openExternal(UpdateClient.REPOSITORY)).setNeutralButton("开源许可", (d,w) -> licenses()).setNegativeButton("关闭", null).show();
+        new AlertDialog.Builder(this).setTitle("关于").setMessage("科拓酒店停车台账助手\n版本：" + BuildInfo.VERSION + "\n作者：Siem <yan@zhiming.xyz>\n包名：life.atour.kthelper\n\nGo 后端、SQLite 和网页均在本机运行。\n安卓在后台时可能被系统暂停，待补写任务会在重新打开后继续。\n\n官网：" + UpdateClient.WEBSITE)
+            .setPositiveButton("打开官网", (d,w) -> openExternal(UpdateClient.WEBSITE)).setNeutralButton("开源许可", (d,w) -> licenses()).setNegativeButton("关闭", null).show();
     }
     private void licenses() {
         try (InputStream in = getAssets().open("THIRD-PARTY-NOTICES.txt")) {

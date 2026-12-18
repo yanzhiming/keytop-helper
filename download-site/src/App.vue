@@ -13,8 +13,7 @@ import {
 import { useReleases } from './composables/useReleases'
 import logoUrl from './assets/logo.png'
 
-const REPO_URL = 'https://cnb.cool/yanzhiming/keytop-helper'
-const SITE_URL = 'https://kthelper.atour.life'
+const SITE_URL = 'https://kthelper.atour.life/'
 const { status, errorMessage, version, platforms, totalDownloads, releaseUrl,
   checksumUrl, usingSnapshot, detected, load } = useReleases()
 const platformIcons = { windows: LogoWindows, macos: LogoApple, linux: TerminalOutline, android: LogoAndroid }
@@ -55,9 +54,9 @@ function openDownload(platform) {
             </a>
             <n-space align="center" :size="4" :wrap="false">
               <n-button tag="a" href="#downloads" quaternary type="primary">下载</n-button>
-              <n-button tag="a" :href="REPO_URL" target="_blank" rel="noopener noreferrer" quaternary aria-label="项目仓库">
+              <n-button tag="a" :href="SITE_URL" target="_blank" rel="noopener noreferrer" quaternary aria-label="官网首页">
                 <template #icon><n-icon :component="GitBranchOutline" /></template>
-                <span class="repo-label">项目仓库</span>
+                <span class="repo-label">官网</span>
               </n-button>
             </n-space>
           </div>
@@ -132,7 +131,7 @@ function openDownload(platform) {
                 <div><n-text strong>升级时保留原有数据</n-text><n-text depth="3" tag="p">先备份并退出旧程序。桌面端保留自己的 settings.json 与 data/；安卓使用同签名 APK 覆盖更新。</n-text></div>
               </div>
             </section>
-            <footer class="footer"><n-text depth="3">科拓酒店停车台账助手 · 账号、台账与日志不包含在下载包中。</n-text><n-text depth="3" tag="p">桌面发行包未做代码签名或公证，安装与运行说明请查看项目仓库。</n-text></footer>
+            <footer class="footer"><n-text depth="3">科拓酒店停车台账助手 · 账号、台账与日志不包含在下载包中。</n-text><n-text depth="3" tag="p">桌面发行包未做代码签名或公证，安装与运行说明请查看官网。</n-text></footer>
           </main>
         </n-layout-content>
       </n-layout>

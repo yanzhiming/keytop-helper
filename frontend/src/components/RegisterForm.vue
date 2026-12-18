@@ -7,6 +7,7 @@ import RoomInput from './RoomInput.vue'
 import RedemptionPreview from './RedemptionPreview.vue'
 import { isValidPlate } from '../plates'
 import { postJson, CODES, normPlate } from '../api'
+import { formatRecordTime } from '../time'
 const props=defineProps({staffName:{type:String,default:null}})
 const emit=defineEmits(['done'])
 const showBanner=inject('showBanner'),clearBanner=inject('clearBanner'),dialog=useDialog()
@@ -76,14 +77,16 @@ onBeforeUnmount(()=>{clearTimeout(timer);request?.abort();seq++})
             <RedemptionPreview :preview="preview" />
             <n-alert v-if="preview.blocked" type="error">{{ preview.warnings.join('；') }}</n-alert>
             <n-alert v-else-if="preview.lowStock" type="warning">券库存较低，请及时补充。</n-alert>
-            <n-alert v-if="preview.duplicate" :type="preview.duplicate.unresolved ? 'error' : 'warning'">{{ preview.duplicate.processing ? '该车辆正在提交抵扣，请等待当前操作完成。' : preview.duplicate.unresolved ? '该车辆有待核实的抵扣结果，请先到台账核实，避免重复扣券。' : `该车已有登记（${preview.duplicate.time} ${preview.duplicate.staff}）。查重依据：${preview.duplicateBasis}。` }}</n-alert>
+            <n-alert v-if="preview.duplicate" :type="preview.duplicate.unresolved ? 'error' : 'warning'">{{ preview.duplicate.processing ? '该车辆正在提交抵扣，请等待当前操作完成。' : preview.duplicate.unresolved ? '该车辆有待核实的抵扣结果，请先到台账核实，避免重复扣券。' : `该车已有登记（${formatRecordTime(preview.duplicate.time)} ${preview.duplicate.staff}）。查重依据：${preview.duplicateBasis}。` }}</n-alert>
           </template>
         </n-flex>
       </n-form-item>
       <n-form-item label="备注（选填）">
         <n-input v-model:value="remark" placeholder="如 房间号后补 / 客人晚到" :maxlength="40" :input-props="{autocomplete:'off','aria-label':'备注'}"><template #prefix><n-icon><DocumentTextOutline /></n-icon></template></n-input>
       </n-form-item>
-      <n-button type="primary" size="large" :loading="busy" :disabled="busy || blocked" @click="submit()"><template #icon><n-icon><CheckmarkDoneOutline /></n-icon></template>确认登记并抵扣</n-button>
+      <div class="register-submit">
+        <n-button type="primary" size="large" :loading="busy" :disabled="busy || blocked" @click="submit()"><template #icon><n-icon><CheckmarkDoneOutline /></n-icon></template>确认登记并抵扣</n-button>
+      </div>
     </n-form>
   </n-card>
 </template>

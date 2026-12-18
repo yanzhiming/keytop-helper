@@ -18,6 +18,9 @@ const props = defineProps({
 const emit = defineEmits(['open-settings', 'update:staffName', 'open-tasks', 'refresh-status', 'open-ledger', 'scan-config', 'download-app'])
 const notificationsOpen = ref(false)
 const notificationCount = computed(() => props.pending + props.unresolved + (props.feishuSync?.error ? 1 : 0))
+const popoverStyle = computed(() => props.mobile
+  ? 'width: min(330px, calc(100vw - 72px)); max-height: 65dvh; overflow-y: auto'
+  : 'width: min(330px, calc(100vw - 32px)); max-height: 65dvh; overflow-y: auto')
 watch(notificationsOpen, (open) => { if (open) emit('refresh-status') })
 function openTasks() {
   notificationsOpen.value = false
@@ -35,8 +38,11 @@ function onStaffChange(v) {
 <template>
   <header :class="{'android-header':androidApp}">
     <div class="app-brand">
-      <img class="app-logo" src="/app-icon.png" alt="" width="28" height="28" />
-      <h1 v-if="!androidApp">{{ title }}</h1>
+      <button v-if="mobile" type="button" class="app-logo-button" aria-label="打开设置" @click="emit('open-settings')">
+        <img class="app-logo" src="/app-icon.png" alt="" width="28" height="28" />
+      </button>
+      <img v-else class="app-logo" src="/app-icon.png" alt="" width="28" height="28" />
+      <h1 v-if="!androidApp && !mobile">{{ title }}</h1>
     </div>
     <div class="head-right">
       <n-button v-if="!androidApp" size="small" type="primary" secondary :circle="mobile" aria-label="下载 App" @click="emit('download-app')">
@@ -55,10 +61,10 @@ function onStaffChange(v) {
         placeholder="请选择登记人"
         @update:value="onStaffChange"
       />
-      <n-button v-if="mobile" :disabled="!ready" size="small" type="primary" secondary circle aria-label="打开停车台账" :aria-expanded="ledgerOpen" @click="emit('open-ledger')">
+      <n-button v-if="mobile" :disabled="!ready" size="small" quaternary circle aria-label="打开停车台账" :aria-expanded="ledgerOpen" @click="emit('open-ledger')">
         <template #icon><n-icon><ListOutline /></n-icon></template>
       </n-button>
-      <n-popover :disabled="!ready" v-model:show="notificationsOpen" trigger="click" placement="bottom-end" :show-arrow="false" style="width: min(330px, calc(100vw - 32px)); max-height: 65dvh; overflow-y: auto">
+      <n-popover :disabled="!ready" v-model:show="notificationsOpen" trigger="click" placement="bottom-end" :show-arrow="false" :style="popoverStyle">
         <template #trigger>
           <n-badge :value="notificationCount" :max="99" :show-zero="false" :type="unresolved || feishuSync?.error ? 'error' : 'warning'">
             <n-button :disabled="!ready" size="small" quaternary circle :aria-label="`通知，待补写 ${pending} 条，待核实 ${unresolved} 条${feishuSync?.error ? '，飞书分表需要处理' : ''}`" :aria-expanded="notificationsOpen" aria-haspopup="dialog">
@@ -93,7 +99,7 @@ function onStaffChange(v) {
           </n-list>
         </div>
       </n-popover>
-      <n-tooltip trigger="hover">
+      <n-tooltip v-if="!mobile" trigger="hover">
         <template #trigger>
           <n-button size="small" quaternary circle aria-label="打开设置" @click="emit('open-settings')">
             <template #icon>

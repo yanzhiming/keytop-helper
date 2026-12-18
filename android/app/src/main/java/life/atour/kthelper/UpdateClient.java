@@ -15,6 +15,7 @@ import java.security.MessageDigest;
 /** Manual download only: no installer permissions, scheduled updates or background jobs. */
 final class UpdateClient {
     static final String REPOSITORY = "https://cnb.cool/yanzhiming/keytop-helper";
+    static final String WEBSITE = "https://kthelper.atour.life/";
     private static final String ARCH = android.os.Build.SUPPORTED_ABIS[0].equals("x86_64") ? "amd64" : "arm64";
     private static final String APK_NAME = "keytop-helper-android-" + ARCH + ".apk";
     private static final int MAX_APK = 128 << 20;

@@ -1,7 +1,7 @@
 <script setup>
 const props=defineProps({show:Boolean})
 const emit=defineEmits(['update:show'])
-const downloadUrl='https://kthelper.atour.life'
+const downloadUrl='https://kthelper.atour.life/'
 </script>
 <template>
  <n-modal :show="props.show" preset="card" title="下载 App" style="width:420px;max-width:94vw;max-height:90dvh" :content-style="{maxHeight:'70dvh',overflowY:'auto'}" :bordered="false" :auto-focus="false" @update:show="value=>emit('update:show',value)">
