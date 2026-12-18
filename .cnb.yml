@@ -1,8 +1,43 @@
 # CNB: https://docs.cnb.cool/zh/build/intro.html
-# Main pushes/manual runs publish only the download website.
+# Main pushes prebuild dependency cache images and publish the download website.
 # Application tests, packaging and release run only for v* tag pushes.
 main:
   push:
+    - name: prepare-release-caches
+      runner:
+        cpus: 2
+      docker:
+        image: golang:1.27-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea
+      stages:
+        - &frontend_cache
+          name: prepare-frontend-cache
+          type: docker:cache
+          options:
+            dockerfile: ci/frontend-cache.Dockerfile
+            by:
+              - frontend
+            versionBy:
+              - frontend/package.json
+              - frontend/package-lock.json
+            sync: true
+          exports:
+            name: FRONTEND_CACHE_IMAGE
+        - &release_cache
+          name: prepare-release-cache
+          type: docker:cache
+          options:
+            dockerfile: ci/release-cache.Dockerfile
+            by:
+              - go.mod
+              - go.sum
+              - scripts/android-sdk.sh
+            versionBy:
+              - go.mod
+              - go.sum
+              - scripts/android-sdk.sh
+            sync: true
+          exports:
+            name: RELEASE_CACHE_IMAGE
     - &download_site
       name: deploy-download-site
       runner:
@@ -54,15 +89,18 @@ v*:
         # 国内模块代理，官方 proxy.golang.org 在流水线常被限流。
         GOPROXY: https://goproxy.cn,https://goproxy.io,direct
       stages:
+        - *frontend_cache
+        - *release_cache
         - name: frontend-test-and-build
-          image: node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
+          image: $FRONTEND_CACHE_IMAGE
           script: |
             set -eu
-            npm --prefix frontend ci --registry=https://registry.npmmirror.com
+            cp -a /space/node_modules frontend/node_modules
             npm run test:web
             npm run build
             node scripts/frontend-notices.mjs
         - name: go-tests-and-vet
+          image: $RELEASE_CACHE_IMAGE
           script: |
             set -eu
             go mod verify
@@ -70,20 +108,16 @@ v*:
             go vet ./...
             CGO_ENABLED=1 go test -race -tags sqlite_cgo -timeout 300s ./internal/app
         - name: cross-platform-release-build
+          image: $RELEASE_CACHE_IMAGE
           script: |
             set -eu
-            sed -ri 's@deb\.debian\.org@mirrors.cloud.tencent.com@g' /etc/apt/sources.list.d/*.sources /etc/apt/sources.list 2>/dev/null || true
-            apt-get update
-            apt-get install -y --no-install-recommends nsis
             go run ./cmd/build -skip-tests -version "${CNB_BRANCH#v}" -windows-installer
             (cd dist && sha256sum -c SHA256SUMS)
         - name: android-signed-build
+          image: $RELEASE_CACHE_IMAGE
           imports: https://cnb.cool/yanzhiming/keytop-helper-key/-/blob/main/android-signing.yml
           script: |
             set -eu
-            sed -ri 's@deb\.debian\.org@mirrors.cloud.tencent.com@g' /etc/apt/sources.list.d/*.sources /etc/apt/sources.list 2>/dev/null || true
-            apt-get update
-            apt-get install -y --no-install-recommends default-jdk-headless unzip curl ca-certificates
             export ANDROID_HOME=/root/.cache/keytop-android-sdk
             export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724"
             scripts/android-sdk.sh
