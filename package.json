@@ -2,6 +2,7 @@
   "name": "parking-ledger",
   "version": "1.0.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "description": "科拓酒店停车台账助手（Go + 内置 SQLite + Vue / Naive UI）",
   "scripts": {
     "start": "go run ./cmd/parking-ledger --data-dir .",
